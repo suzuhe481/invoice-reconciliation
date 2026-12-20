@@ -54,9 +54,18 @@ const expected = readJson<{
   processing_order: string[];
   invoices: ExpectedEntry[];
   corrections: Correction[];
-  summary: { counts: Record<string, number>; recoverable_cents: number };
+  summary: {
+    counts: Record<string, number>;
+    recoverable_cents: number;
+    excluded_from_totals: string[];
+    excluded_cents: number;
+  };
   reference_cases: { file_id: string }[];
 }>("fixtures/expected-results.json");
+
+const extracted = readJson<{
+  invoices: { file_id: string; file: string; extracted: Omit<SourceInvoice, "file_id" | "layout"> }[];
+}>("fixtures/extracted-invoices.json");
 
 const poById = new Map(reference.purchase_orders.map((po) => [po.po_id, po]));
 const receiptByPo = new Map(reference.receipts.map((rc) => [rc.po_id, rc]));
@@ -162,6 +171,15 @@ describe("fixtures/expected-results.json", () => {
     expect(expected.summary.recoverable_cents).toBe(recoverable);
   });
 
+  it("excluded total equals the billed totals of the excluded entries", () => {
+    const excluded = expected.invoices.filter((e) =>
+      expected.summary.excluded_from_totals.includes(e.file_id),
+    );
+    expect(excluded.map((e) => e.file_id)).toEqual(expected.summary.excluded_from_totals);
+    const total = excluded.reduce((sum, e) => sum + e.billed_cents!, 0);
+    expect(expected.summary.excluded_cents).toBe(total);
+  });
+
   it("lists five reference cases that point at real entries", () => {
     expect(expected.reference_cases).toHaveLength(5);
     for (const rc of expected.reference_cases) {
@@ -191,5 +209,28 @@ describe("fixtures/expected-results.json", () => {
       billed_cents: after,
       difference_cents: after - agreed,
     });
+  });
+});
+
+describe("fixtures/extracted-invoices.json", () => {
+  it("has one extraction per answer-key entry, for the same file", () => {
+    expect(extracted.invoices.map((e) => e.file_id)).toEqual(expected.processing_order);
+    for (const e of extracted.invoices) {
+      const entry = expected.invoices.find((x) => x.file_id === e.file_id)!;
+      expect(e.file).toBe(entry.file);
+      expect(e.extracted.invoice_number).toBe(entry.invoice_number);
+    }
+  });
+
+  it.each(extracted.invoices)("$file_id total equals quantity x unit price", ({ extracted: x }) => {
+    expect(x.quantity * x.unit_cents).toBe(x.total_cents);
+  });
+
+  it("agrees with the render data for every added invoice", () => {
+    for (const { file_id, layout, ...fields } of source.invoices) {
+      void layout;
+      const e = extracted.invoices.find((x) => x.file_id === file_id)!;
+      expect(e.extracted).toEqual(fields);
+    }
   });
 });

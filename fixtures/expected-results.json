@@ -54,13 +54,14 @@
       "invoice_number": "INV-1",
       "status": "duplicate",
       "duplicate_of": "clean",
+      "billed_cents": 10000,
       "count_as_payable": false,
       "findings": [
         { "code": "DUPLICATE_OF", "original_file_id": "clean", "supplier_id": "S1", "invoice_number": "INV-1" }
       ],
       "rule": "domain.md rule 4: same supplier ID (S1) and invoice number (INV-1) as 'clean', which is processed first; duplicates are not totalled.",
       "ambiguity": "README Ambiguities #2 (the first processed copy is the original).",
-      "checked": "By hand: compared supplier + invoice number with 'clean'. Same as expected-seed-results.json."
+      "checked": "By hand: compared supplier + invoice number with 'clean'. Same as expected-seed-results.json. billed_cents (5 x 2000 = 10000, the printed total) added in ticket 3 for display and the excluded total only."
     },
     {
       "file_id": "missing-reference",
@@ -178,7 +179,9 @@
     "counts": { "reconciled": 2, "discrepant": 2, "unresolved": 2, "duplicate": 1, "failed": 0 },
     "recoverable_cents": 2000,
     "recoverable_from": ["wrong-price"],
-    "excluded_from_totals": ["duplicate", "missing-reference", "supplier-conflict"]
+    "excluded_from_totals": ["duplicate", "missing-reference", "supplier-conflict"],
+    "excluded_cents": 30000,
+    "excluded_checked": "By hand (ticket 3): billed totals of the excluded invoices, duplicate 10000 + missing-reference 10000 + supplier-conflict 10000 = 30000."
   },
   "reference_cases": [
     {

@@ -52,8 +52,37 @@ PYTHON="uv run --with pillow>=10.1 python" bash scripts/render-fixtures.sh
 
 The fixtures show only that these fictional documents have known answers. They say nothing about model accuracy on real invoices.
 
+## Reconciliation engine
+
+`src/lib/reconcile/` holds every business rule as pure TypeScript, with no AI, database or file access. `reconcile()` checks the statuses in order, and the first that applies wins:
+
+1. `failed`
+2. `duplicate`: same supplier ID and invoice number as an invoice processed earlier.
+3. `unresolved`: the PO is missing, unknown or belongs to another supplier. Matching uses supplier ID and PO ID only, never amounts.
+4. `discrepant`: there is at least one finding.
+5. `reconciled`
+
+Expected = ordered quantity × agreed unit price. Billed = billed quantity × billed unit price. Difference = billed − expected.
+
+Findings are listed most important first, and the first one is the tooltip. The order is `SKU_MISMATCH`, `PRICE_MISMATCH`, `QTY_OVER/UNDER_ORDERED`, `QTY_OVER/UNDER_RECEIVED`, then `TOTAL_ARITHMETIC`.
+
+`summarize()` returns:
+- counts per status
+- the recoverable total: positive differences on discrepant invoices only
+- the excluded total: billed amounts of duplicate and unresolved invoices
+
+Duplicate and unresolved invoices keep `billed_cents` for display and for the excluded total only. They never get an expected amount or a difference.
+
+Tests (`tests/reconcile.test.ts`) take their inputs from `fixtures/extracted-invoices.json`, transcribed by hand from each document. They check the results against the hand-checked `fixtures/expected-results.json`.
+
+### Money and rounding
+
+All amounts are integer USD cents. `parseCents()` (`src/lib/reconcile/money.ts`) turns document text into cents by string handling only. It splits on the decimal point, pads the fraction to two digits and joins the digits, so `"24.00"` → `2400` and `"$1,234.5"` → `123450`. Floating-point maths is never used. Every calculation is an integer multiplication or subtraction, so nothing is ever rounded. Text with more than two decimal places, a sign or other characters is rejected (`null`), never rounded.
+
 ## Ambiguities
 
 1. **Billed quantity ≠ received quantity.** `domain.md` says to compare billed quantity with received quantity but names no status. Decision: `discrepant`, with a quantity finding, even when the amount difference is 0 (INV-4).
 2. **Which copy is the duplicate.** The first one processed is treated as the original. The second `INV-1` from S1 (`duplicate.png`) is the duplicate.
 3. **Invoice total ≠ quantity × unit price.** Not covered by `domain.md`. Decision: flag `TOTAL_ARITHMETIC` and use quantity × unit price as the billed amount. Only the "before" state of the INV-6 correction case depends on this.
+4. **Matched PO with no receipt.** `domain.md` says to compare with the received quantity but doesn't cover a PO with no receipt. Decision: received quantity = 0 and `matched_receipt` is empty, so any billed quantity gives `QTY_OVER_RECEIVED` (discrepant). No fixture hits this case.
+5. **Several receipts for one PO.** Not covered by `domain.md`. Decision: their quantities are added up and all receipt IDs are listed. No fixture hits this case.

@@ -14,7 +14,7 @@ Supporting tools: Node.js 24.13.1, pnpm 10.30.1, Next.js 16.5.3 (`create-next-ap
 
 ### Model integration inside the application
 
-Not chosen yet. Ticket 4 compares `claude-haiku-5-5` and `claude-sonnet-5-5` on the seed invoices, then records the model ID, `max_tokens` and effort here and in `manifest.json`. No model calls exist yet.
+Not chosen yet. Ticket 4 compares `claude-haiku-5-5` and `claude-sonnet-5-5` on the seed invoices, then records the model ID, `max_tokens` and effort here and in `manifest.json`. No model calls exist yet. Ticket 3 (reconciliation engine) is plain TypeScript and added no AI configuration.
 
 Environment variable names are in `ai-workflow/.env.example`: `MODEL_API_KEY` (server-only, kept in an uncommitted `.env.local`) and `MODEL_MODE` (`live` or `replay`, default `replay`).
 
@@ -27,6 +27,7 @@ All project configuration is at its normal location in the repository and is ver
 | `CLAUDE.md` | Agent instructions | Project rules for every Claude Code session: workflow, hard rules, verification gates |
 | `PLAN.md` | Agent instructions / plan | Overall plan, architecture and ticket breakdown, read at the start of every session |
 | `docs/features/_template/spec.md`, `plan.md`, `tasks.md` | Prompt / document templates | Spec, plan and task documents for tickets 3 and 4 |
+| `docs/features/3-reconciliation-engine/` | Feature documents | Ticket 3's filled-in spec (approved in plan review), plan and tasks |
 | `.claude/skills/generate-assignment-data/SKILL.md` | Skill (supplied, unchanged) | Invoked in ticket 2 to guide fixture preparation. Cases and expected results were written and checked by hand (see the README's "Test data") |
 | `scripts/render-fixtures.sh` | Script | Runs the unchanged `render_invoices.py` on a temporary copy to render `fixtures/invoices/`. No model calls |
 | `.github/ISSUE_TEMPLATE/feature-epic.md` | Workflow template | Shape of each sprint ticket |

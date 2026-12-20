@@ -1,0 +1,40 @@
+{
+  "description": "Correct extractions, transcribed by hand from each invoice document (the PNGs and the PDF), to use as test inputs for the reconciliation engine. Not read from task/invoices/seed.json and not model output. Amounts are the printed USD values converted to integer cents (for example 20.00 -> 2000). po_id is null where the document prints 'Purchase order: (missing)'.",
+  "invoices": [
+    {
+      "file_id": "clean",
+      "file": "task/invoices/images/clean.png",
+      "extracted": { "invoice_number": "INV-1", "supplier_id": "S1", "po_id": "PO-1", "sku": "CAB-1", "quantity": 5, "unit_cents": 2000, "total_cents": 10000 }
+    },
+    {
+      "file_id": "wrong-price",
+      "file": "task/invoices/images/wrong-price.png",
+      "extracted": { "invoice_number": "INV-2", "supplier_id": "S1", "po_id": "PO-2", "sku": "CAB-1", "quantity": 5, "unit_cents": 2400, "total_cents": 12000 }
+    },
+    {
+      "file_id": "duplicate",
+      "file": "task/invoices/images/duplicate.png",
+      "extracted": { "invoice_number": "INV-1", "supplier_id": "S1", "po_id": "PO-1", "sku": "CAB-1", "quantity": 5, "unit_cents": 2000, "total_cents": 10000 }
+    },
+    {
+      "file_id": "missing-reference",
+      "file": "task/invoices/images/missing-reference.png",
+      "extracted": { "invoice_number": "INV-3", "supplier_id": "S1", "po_id": null, "sku": "CAB-1", "quantity": 5, "unit_cents": 2000, "total_cents": 10000 }
+    },
+    {
+      "file_id": "qty-over-received",
+      "file": "fixtures/invoices/qty-over-received.png",
+      "extracted": { "invoice_number": "INV-4", "supplier_id": "S2", "po_id": "PO-3", "sku": "ADP-1", "quantity": 10, "unit_cents": 1500, "total_cents": 15000 }
+    },
+    {
+      "file_id": "supplier-conflict",
+      "file": "fixtures/invoices/supplier-conflict.png",
+      "extracted": { "invoice_number": "INV-5", "supplier_id": "S2", "po_id": "PO-1", "sku": "CAB-1", "quantity": 5, "unit_cents": 2000, "total_cents": 10000 }
+    },
+    {
+      "file_id": "clean-pdf",
+      "file": "fixtures/invoices/clean-pdf.pdf",
+      "extracted": { "invoice_number": "INV-6", "supplier_id": "S1", "po_id": "PO-4", "sku": "HUB-1", "quantity": 3, "unit_cents": 2500, "total_cents": 7500 }
+    }
+  ]
+}
