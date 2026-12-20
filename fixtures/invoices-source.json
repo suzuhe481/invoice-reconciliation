@@ -1,0 +1,37 @@
+{
+  "invoices": [
+    {
+      "file_id": "qty-over-received",
+      "invoice_number": "INV-4",
+      "supplier_id": "S2",
+      "po_id": "PO-3",
+      "sku": "ADP-1",
+      "quantity": 10,
+      "unit_cents": 1500,
+      "total_cents": 15000,
+      "layout": "a"
+    },
+    {
+      "file_id": "supplier-conflict",
+      "invoice_number": "INV-5",
+      "supplier_id": "S2",
+      "po_id": "PO-1",
+      "sku": "CAB-1",
+      "quantity": 5,
+      "unit_cents": 2000,
+      "total_cents": 10000,
+      "layout": "b"
+    },
+    {
+      "file_id": "clean-pdf",
+      "invoice_number": "INV-6",
+      "supplier_id": "S1",
+      "po_id": "PO-4",
+      "sku": "HUB-1",
+      "quantity": 3,
+      "unit_cents": 2500,
+      "total_cents": 7500,
+      "layout": "a"
+    }
+  ]
+}
