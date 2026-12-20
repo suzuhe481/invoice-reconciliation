@@ -1,0 +1,211 @@
+{
+  "description": "Hand-checked answer key for every invoice fixture. Written by hand from domain.md and fixtures/reference-data.json; never generated from the app's output. All amounts are integer USD cents. Seed entries keep every value from task/invoices/expected-seed-results.json; fields are only added.",
+  "reference_data": "fixtures/reference-data.json",
+  "processing_order": [
+    "clean",
+    "wrong-price",
+    "duplicate",
+    "missing-reference",
+    "qty-over-received",
+    "supplier-conflict",
+    "clean-pdf"
+  ],
+  "invoices": [
+    {
+      "file_id": "clean",
+      "file": "task/invoices/images/clean.png",
+      "source": "seed",
+      "invoice_number": "INV-1",
+      "status": "reconciled",
+      "matched_po": "PO-1",
+      "matched_receipt": "RC-1",
+      "expected_cents": 10000,
+      "billed_cents": 10000,
+      "difference_cents": 0,
+      "count_as_payable": true,
+      "findings": [],
+      "rule": "domain.md rules 2-3: S1 + PO-1 match; expected = 5 x 2000 = 10000; billed 5 = ordered 5 = received 5.",
+      "ambiguity": null,
+      "checked": "By hand: 5 x 2000 = 10000; 10000 - 10000 = 0. Same as expected-seed-results.json."
+    },
+    {
+      "file_id": "wrong-price",
+      "file": "task/invoices/images/wrong-price.png",
+      "source": "seed",
+      "invoice_number": "INV-2",
+      "status": "discrepant",
+      "matched_po": "PO-2",
+      "matched_receipt": "RC-2",
+      "expected_cents": 10000,
+      "billed_cents": 12000,
+      "difference_cents": 2000,
+      "count_as_payable": true,
+      "findings": [
+        { "code": "PRICE_MISMATCH", "billed_unit_cents": 2400, "agreed_unit_cents": 2000 }
+      ],
+      "rule": "domain.md rules 3-4 and the worked example: expected 5 x 2000 = 10000, billed 5 x 2400 = 12000, difference +2000 (overcharge).",
+      "ambiguity": null,
+      "checked": "By hand against domain.md's worked example: 12000 - 10000 = 2000. Same as expected-seed-results.json."
+    },
+    {
+      "file_id": "duplicate",
+      "file": "task/invoices/images/duplicate.png",
+      "source": "seed",
+      "invoice_number": "INV-1",
+      "status": "duplicate",
+      "duplicate_of": "clean",
+      "count_as_payable": false,
+      "findings": [
+        { "code": "DUPLICATE_OF", "original_file_id": "clean", "supplier_id": "S1", "invoice_number": "INV-1" }
+      ],
+      "rule": "domain.md rule 4: same supplier ID (S1) and invoice number (INV-1) as 'clean', which is processed first; duplicates are not totalled.",
+      "ambiguity": "README Ambiguities #2 (the first processed copy is the original).",
+      "checked": "By hand: compared supplier + invoice number with 'clean'. Same as expected-seed-results.json."
+    },
+    {
+      "file_id": "missing-reference",
+      "file": "task/invoices/images/missing-reference.png",
+      "source": "seed",
+      "invoice_number": "INV-3",
+      "status": "unresolved",
+      "matched_po": null,
+      "matched_receipt": null,
+      "expected_cents": null,
+      "billed_cents": 10000,
+      "difference_cents": null,
+      "count_as_payable": false,
+      "findings": [{ "code": "PO_MISSING" }],
+      "rule": "domain.md rule 2: no PO reference, so it stays unresolved. PO-1 and PO-2 have the same amounts, so no match by amount.",
+      "ambiguity": null,
+      "checked": "By hand: the image prints 'Purchase order: (missing)'. expected/difference null as in expected-seed-results.json. billed_cents is the printed total, added for display only."
+    },
+    {
+      "file_id": "qty-over-received",
+      "file": "fixtures/invoices/qty-over-received.png",
+      "source": "added",
+      "invoice_number": "INV-4",
+      "status": "discrepant",
+      "matched_po": "PO-3",
+      "matched_receipt": "RC-3",
+      "expected_cents": 15000,
+      "billed_cents": 15000,
+      "difference_cents": 0,
+      "count_as_payable": true,
+      "findings": [
+        { "code": "QTY_OVER_RECEIVED", "billed_quantity": 10, "received_quantity": 8 }
+      ],
+      "rule": "domain.md rule 3: expected = 10 x 1500 = 15000; billed 10 x 1500 = 15000; billed quantity 10 equals ordered 10 but exceeds received 8.",
+      "ambiguity": "README Ambiguities #1 (billed quantity above received quantity is treated as discrepant even with a 0 difference).",
+      "checked": "By hand: 10 x 1500 = 15000; 15000 - 15000 = 0; 10 > 8 (RC-3). Viewed the rendered image."
+    },
+    {
+      "file_id": "supplier-conflict",
+      "file": "fixtures/invoices/supplier-conflict.png",
+      "source": "added",
+      "invoice_number": "INV-5",
+      "status": "unresolved",
+      "matched_po": null,
+      "matched_receipt": null,
+      "expected_cents": null,
+      "billed_cents": 10000,
+      "difference_cents": null,
+      "count_as_payable": false,
+      "findings": [
+        { "code": "PO_SUPPLIER_CONFLICT", "invoice_supplier_id": "S2", "po_id": "PO-1", "po_supplier_id": "S1" }
+      ],
+      "rule": "domain.md rule 2: match needs supplier ID and PO ID; PO-1 belongs to S1, the invoice is from S2, so the reference conflicts and stays unresolved. Its amounts equal PO-1's, which must not be used to match.",
+      "ambiguity": null,
+      "checked": "By hand: PO-1.supplier_id = S1 in reference-data.json; the image prints Supplier S2. Viewed the rendered image."
+    },
+    {
+      "file_id": "clean-pdf",
+      "file": "fixtures/invoices/clean-pdf.pdf",
+      "source": "added",
+      "invoice_number": "INV-6",
+      "status": "reconciled",
+      "matched_po": "PO-4",
+      "matched_receipt": "RC-4",
+      "expected_cents": 7500,
+      "billed_cents": 7500,
+      "difference_cents": 0,
+      "count_as_payable": true,
+      "findings": [],
+      "rule": "domain.md rules 2-3: S1 + PO-4 match; expected = 3 x 2500 = 7500; billed 3 = ordered 3 = received 3.",
+      "ambiguity": null,
+      "checked": "By hand: 3 x 2500 = 7500; 7500 - 7500 = 0. Viewed the rendered PDF."
+    }
+  ],
+  "corrections": [
+    {
+      "id": "correction-inv6-unit-price",
+      "file_id": "clean-pdf",
+      "scenario": "Simulated misread: the extraction reads INV-6's unit price as 25.80 (2580) instead of the printed 25.00. All other fields are read correctly. A reviewer corrects the field.",
+      "extracted_before": {
+        "invoice_number": "INV-6",
+        "supplier_id": "S1",
+        "po_id": "PO-4",
+        "sku": "HUB-1",
+        "quantity": 3,
+        "unit_cents": 2580,
+        "total_cents": 7500
+      },
+      "correction": { "field": "unit_cents", "old": 2580, "new": 2500 },
+      "before": {
+        "status": "discrepant",
+        "expected_cents": 7500,
+        "billed_cents": 7740,
+        "difference_cents": 240,
+        "findings": [
+          { "code": "PRICE_MISMATCH", "billed_unit_cents": 2580, "agreed_unit_cents": 2500 },
+          { "code": "TOTAL_ARITHMETIC", "invoice_total_cents": 7500, "quantity_x_unit_cents": 7740 }
+        ]
+      },
+      "after": {
+        "status": "reconciled",
+        "expected_cents": 7500,
+        "billed_cents": 7500,
+        "difference_cents": 0,
+        "findings": []
+      },
+      "history_entry": { "field": "unit_cents", "old": 2580, "new": 2500, "status_before": "discrepant", "status_after": "reconciled" },
+      "rule": "domain.md rule 3 and 'Extend the starter' (include a correction and record the recalculation).",
+      "ambiguity": "README Ambiguities #3 (the before state uses quantity x unit price as the billed amount and flags TOTAL_ARITHMETIC when the invoice total disagrees). The after state does not depend on it.",
+      "checked": "By hand: before 3 x 2580 = 7740, 7740 - 7500 = 240, 7500 != 7740; after 3 x 2500 = 7500, 7500 - 7500 = 0."
+    }
+  ],
+  "summary": {
+    "description": "Totals after processing all seven files in processing_order, with no corrections applied (INV-6 read correctly). Recomputed for the extended set; seed-only totals do not apply.",
+    "counts": { "reconciled": 2, "discrepant": 2, "unresolved": 2, "duplicate": 1, "failed": 0 },
+    "recoverable_cents": 2000,
+    "recoverable_from": ["wrong-price"],
+    "excluded_from_totals": ["duplicate", "missing-reference", "supplier-conflict"]
+  },
+  "reference_cases": [
+    {
+      "check": "Clean invoice",
+      "file_id": "clean",
+      "how_checked": "Read clean.png; matched S1 + PO-1 to RC-1 by ID; 5 x 2000 = 10000 by hand; difference 0."
+    },
+    {
+      "check": "Wrong price",
+      "file_id": "wrong-price",
+      "how_checked": "Read wrong-price.png; PO-2 agrees 2000/unit, invoice bills 2400; 5 x 2400 - 5 x 2000 = 2000, matching domain.md's worked example."
+    },
+    {
+      "check": "Duplicate",
+      "file_id": "duplicate",
+      "how_checked": "Read duplicate.png; S1 + INV-1 equals 'clean', processed earlier; excluded from totals."
+    },
+    {
+      "check": "Missing reference",
+      "file_id": "missing-reference",
+      "how_checked": "Read missing-reference.png ('Purchase order: (missing)'); no expected amount or difference; not matched to PO-1 or PO-2 even though amounts equal."
+    },
+    {
+      "check": "Correction",
+      "file_id": "clean-pdf",
+      "correction_id": "correction-inv6-unit-price",
+      "how_checked": "Hand-computed before (3 x 2580 = 7740, +240) and after (3 x 2500 = 7500, 0) states against PO-4 and RC-4."
+    }
+  ]
+}
