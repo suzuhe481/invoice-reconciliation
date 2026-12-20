@@ -1,0 +1,147 @@
+{
+  "categories": {
+    "development_tools_and_models": {
+      "status": "used",
+      "files": ["ai-workflow/README.md"],
+      "notes": "Claude Code 2.1.353 with claude-opus-5-5 (Opus 5.5), default settings."
+    },
+    "plugins_and_extensions": {
+      "status": "not-used",
+      "files": [],
+      "notes": "None used so far. Reviewed again in ticket 8."
+    },
+    "application_models_and_parameters": {
+      "status": "not-used",
+      "files": [],
+      "notes": "No model calls yet. Ticket 4 chooses between claude-haiku-5-5 and claude-sonnet-5-5 and records the model ID, max_tokens and effort."
+    },
+    "skills": {
+      "status": "used",
+      "files": [".claude/skills/generate-assignment-data/SKILL.md"],
+      "notes": "Supplied skill, unchanged. Used for fixture preparation in ticket 2."
+    },
+    "agent_instructions_and_subagents": {
+      "status": "used",
+      "files": ["CLAUDE.md", "PLAN.md"],
+      "notes": "Project instructions and plan, read at the start of every session. No subagent definitions."
+    },
+    "hooks_and_scripts": {
+      "status": "not-used",
+      "files": [],
+      "notes": "No Claude Code hooks configured."
+    },
+    "prompts_and_rules": {
+      "status": "used",
+      "files": [
+        "docs/features/_template/spec.md",
+        "docs/features/_template/plan.md",
+        "docs/features/_template/tasks.md",
+        ".github/ISSUE_TEMPLATE/feature-epic.md",
+        ".github/pull_request_template.md"
+      ],
+      "notes": "Feature document templates and sprint workflow templates. Application prompts are added in tickets 4 and 7."
+    },
+    "tool_and_mcp_settings": {
+      "status": "not-used",
+      "files": [],
+      "notes": "No project MCP servers or tool settings."
+    },
+    "permissions_and_environment_names": {
+      "status": "used",
+      "files": ["ai-workflow/.env.example", ".github/workflows/ci.yml"],
+      "notes": "Environment variable names only: MODEL_API_KEY (server-only, in uncommitted .env.local) and MODEL_MODE (live | replay, default replay). CI runs with MODEL_MODE=replay and no key."
+    }
+  },
+  "configuration_records": [
+    {
+      "name": "Project instructions",
+      "category": "agent_instructions_and_subagents",
+      "purpose": "Workflow, hard rules and verification gates for every Claude Code session",
+      "original_path_or_scope": "CLAUDE.md",
+      "saved_path": "CLAUDE.md",
+      "version_or_commit": "9a12760",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Project plan",
+      "category": "agent_instructions_and_subagents",
+      "purpose": "Architecture, data model and ticket breakdown",
+      "original_path_or_scope": "PLAN.md",
+      "saved_path": "PLAN.md",
+      "version_or_commit": "d9aa68b",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Feature document templates",
+      "category": "prompts_and_rules",
+      "purpose": "Spec, plan and tasks templates for tickets 3 and 4",
+      "original_path_or_scope": "docs/features/_template/",
+      "saved_path": "docs/features/_template/",
+      "version_or_commit": "d9aa68b",
+      "used_during": "tickets 3 and 4",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "generate-assignment-data skill",
+      "category": "skills",
+      "purpose": "Extend the fictional starter data with additional fixtures",
+      "original_path_or_scope": ".claude/skills/generate-assignment-data/SKILL.md",
+      "saved_path": ".claude/skills/generate-assignment-data/SKILL.md",
+      "version_or_commit": "846c413",
+      "used_during": "ticket 2",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Sprint ticket template",
+      "category": "prompts_and_rules",
+      "purpose": "Shape of each GitHub sprint issue",
+      "original_path_or_scope": ".github/ISSUE_TEMPLATE/feature-epic.md",
+      "saved_path": ".github/ISSUE_TEMPLATE/feature-epic.md",
+      "version_or_commit": "d9aa68b",
+      "used_during": "sprint planning",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Pull request template",
+      "category": "prompts_and_rules",
+      "purpose": "Shape of each PR description",
+      "original_path_or_scope": ".github/pull_request_template.md",
+      "saved_path": ".github/pull_request_template.md",
+      "version_or_commit": "d9aa68b",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "CI workflow",
+      "category": "permissions_and_environment_names",
+      "purpose": "Starter-file check plus typecheck, lint and test in replay mode with no API key",
+      "original_path_or_scope": ".github/workflows/ci.yml",
+      "saved_path": ".github/workflows/ci.yml",
+      "version_or_commit": "d9aa68b",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Environment variable names",
+      "category": "permissions_and_environment_names",
+      "purpose": "Names of the variables the app reads; values are never committed",
+      "original_path_or_scope": "ai-workflow/.env.example",
+      "saved_path": "ai-workflow/.env.example",
+      "version_or_commit": "ticket 1",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    }
+  ],
+  "replay_command": "pending (ticket 4): MODEL_MODE=replay pnpm dev",
+  "workflow_example_path": "pending (ticket 8)"
+}
