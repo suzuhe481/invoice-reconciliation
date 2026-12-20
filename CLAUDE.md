@@ -14,6 +14,7 @@ Invoice Reconciliation & Review Platform: Junior AI Engineer take-home, Assignme
 - Tickets 3 and 4 get full documents: copy `docs/features/_template/` to `docs/features/<issue-number>-<short-slug>/` and fill in `spec.md`, `plan.md` and `tasks.md`. Other tickets use the issue text as their plan.
 - Don't write code while a `spec.md` says **Draft**. Only the user changes it to **Approved**.
 - Work in slices from `tasks.md` and tick boxes as you go.
+- Commit once per logical task: not one file at a time, and not one big commit at the end. Run `pnpm typecheck` before every commit so no broken state is committed.
 - The user reviews the code before every commit. Commit and open a PR only after the user approves. Never merge; the user merges.
 - Branch naming: `hector/<issue-number>-<short-slug>`.
 - Create sprint tickets with `.github/ISSUE_TEMPLATE/feature-epic.md`.
