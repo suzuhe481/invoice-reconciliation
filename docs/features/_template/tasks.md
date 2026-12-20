@@ -1,6 +1,6 @@
 # <Feature Name> — Tasks
 
-<!-- Each slice is one reviewable chunk (~200–400 lines). Tick boxes as you go. Run the verification gates (npm run typecheck, npm run lint, npm test) at the end of every slice. Drop a slice that doesn't apply, and add one if needed. -->
+<!-- Each slice is one reviewable chunk (~200–400 lines). Tick boxes as you go. Run the verification gates (pnpm typecheck, pnpm lint, pnpm test) at the end of every slice. Drop a slice that doesn't apply, and add one if needed. -->
 
 ## Slice 1: Data & Types
 

@@ -8,9 +8,9 @@ Spec: `docs/features/<issue-number>-<short-slug>/` <!-- delete this line if the 
 
 ## Verification
 
-- [ ] `npm run typecheck` passes
-- [ ] `npm run lint` passes
-- [ ] `npm test` passes
+- [ ] `pnpm typecheck` passes
+- [ ] `pnpm lint` passes
+- [ ] `pnpm test` passes
 - [ ] Manual check in the running app, or N/A (no user flow changed)
 - [ ] `task/` unchanged
 - [ ] `ai-workflow/` updated, or N/A (no AI configuration changed)

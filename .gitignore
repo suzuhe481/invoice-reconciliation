@@ -8,5 +8,5 @@ next-env.d.ts
 # Secrets: keep MODEL_API_KEY in .env.local only
 .env*.local
 
-# Runtime database and stored uploads (reset with npm run reset)
+# Runtime database and stored uploads (reset with pnpm reset)
 data/
