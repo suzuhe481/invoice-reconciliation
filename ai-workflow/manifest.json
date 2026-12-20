@@ -18,7 +18,7 @@
     "skills": {
       "status": "used",
       "files": [".claude/skills/generate-assignment-data/SKILL.md"],
-      "notes": "Supplied skill, unchanged. Used for fixture preparation in ticket 2."
+      "notes": "Supplied skill, unchanged. Invoked in ticket 2 to guide fixture preparation: seed IDs kept, both layouts reused, expected results kept separate and linked to the rule, arithmetic checked with code (tests/fixtures.test.ts), five reference cases checked by hand. Cases and answers were written by hand, not taken from app output."
     },
     "agent_instructions_and_subagents": {
       "status": "used",
@@ -26,9 +26,9 @@
       "notes": "Project instructions and plan, read at the start of every session. No subagent definitions."
     },
     "hooks_and_scripts": {
-      "status": "not-used",
-      "files": [],
-      "notes": "No Claude Code hooks configured."
+      "status": "used",
+      "files": ["scripts/render-fixtures.sh"],
+      "notes": "No Claude Code hooks. scripts/render-fixtures.sh runs the unchanged task/invoices/render_invoices.py (Python 3 + Pillow >= 10.1) on a temporary copy to render the added fixture invoices. It makes no model calls."
     },
     "prompts_and_rules": {
       "status": "used",
@@ -93,7 +93,7 @@
       "original_path_or_scope": ".claude/skills/generate-assignment-data/SKILL.md",
       "saved_path": ".claude/skills/generate-assignment-data/SKILL.md",
       "version_or_commit": "846c413",
-      "used_during": "ticket 2",
+      "used_during": "ticket 2 (fixture preparation)",
       "status": "used",
       "redactions": []
     },
@@ -138,6 +138,17 @@
       "saved_path": "ai-workflow/.env.example",
       "version_or_commit": "ticket 1",
       "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Fixture render script",
+      "category": "hooks_and_scripts",
+      "purpose": "Render fixtures/invoices/ from fixtures/invoices-source.json with the unchanged starter renderer",
+      "original_path_or_scope": "scripts/render-fixtures.sh",
+      "saved_path": "scripts/render-fixtures.sh",
+      "version_or_commit": "ticket 2",
+      "used_during": "ticket 2",
       "status": "used",
       "redactions": []
     }
