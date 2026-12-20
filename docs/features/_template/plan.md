@@ -16,7 +16,7 @@
 
 ## Persistence
 
-<!-- What is saved and where: SQLite tables in data/app.db, stored files in data/files/. What must survive a restart, and how npm run reset clears it. Write "None" if nothing is saved. -->
+<!-- What is saved and where: SQLite tables in data/app.db, stored files in data/files/. What must survive a restart, and how pnpm reset clears it. Write "None" if nothing is saved. -->
 
 ## Live / Replay Behaviour
 

@@ -137,8 +137,9 @@ Keep `src/lib/reconcile/` free of AI and database code so it can be unit-tested 
 | Storage | SQLite (`better-sqlite3`) plus files on disk | Survives restarts; one file; easy to reset |
 | Tests | Vitest | Rules and the five demonstration checks |
 | Styling | Tailwind (or your preference) | Speed |
+| Package manager | pnpm | Fast installs; strict lockfile |
 
-**Storage note:** browser `localStorage` is not enough. Records must be on the server so restarts keep them and the backend can rerun reconciliation. SQLite gives that without running a database server. Add a `npm run reset` script that deletes `data/` for clean demos.
+**Storage note:** browser `localStorage` is not enough. Records must be on the server so restarts keep them and the backend can rerun reconciliation. SQLite gives that without running a database server. Add a `pnpm reset` script that deletes `data/` for clean demos.
 
 ### Model
 **Not chosen yet.** Decide in ticket 4 by running the seed invoices through two candidates:
@@ -222,6 +223,7 @@ Each ticket runs in its own Claude session, with the plan approved by the develo
 - **Full spec/plan/tasks documents:** tickets 3 and 4 only. Other tickets use the ticket text as their plan.
 - **Every ticket ends with:** tests passing, and one line in `ai-workflow/` noting any AI configuration added or changed.
 - **Note AI mistakes as they happen** in `docs/ai-corrections.md`. The submission needs at least one.
+- **Pre-sprint:** GitHub issue #9 switches the package manager from npm to pnpm and runs before ticket 1.
 
 | # | Ticket | Hours | Depends on |
 |---|---|---|---|
@@ -242,15 +244,16 @@ Each ticket runs in its own Claude session, with the plan approved by the develo
 
 **Already in the first commit:** starter files, `PLAN.md`, `CLAUDE.md`, `.gitignore`, `docs/features/_template/`, and the skill. Don't recreate or overwrite them.
 
-- Scaffold the Next.js + TypeScript app **into the existing folder**. Use a temporary folder and copy across if the generator refuses a non-empty directory. Keep the existing `.gitignore` and add any generator entries to it.
-- Add Vitest, Zod, `@anthropic-ai/sdk`, `better-sqlite3`.
+- Scaffold the Next.js + TypeScript app **into the existing folder** with `pnpm create next-app`. Use a temporary folder and copy across if the generator refuses a non-empty directory. Keep the existing `.gitignore` and add any generator entries to it.
+- Add Vitest, Zod, `@anthropic-ai/sdk`, `better-sqlite3` with `pnpm add`.
+- Set `"packageManager": "pnpm@10.30.1"` in `package.json` (CI reads the pnpm version from it). pnpm 10 blocks dependency build scripts by default, so allow the `better-sqlite3` native build with `"pnpm": { "onlyBuiltDependencies": ["better-sqlite3"] }`.
 - Scripts: `dev`, `test` (`vitest run`, so it doesn't wait in watch mode), `typecheck`, `lint`, `reset` (deletes `data/`).
-- Commit `package-lock.json`; CI installs with `npm ci`, which needs it.
+- Commit `pnpm-lock.yaml`; CI installs with `pnpm install --frozen-lockfile`, which needs it.
 - Rename `ai-workflow/README.template.md` → `README.md` and `manifest.template.json` → `manifest.json`. Start filling in development tools and models, and record `PLAN.md`, `CLAUDE.md`, the templates and the skill as configuration files.
 - `ai-workflow/.env.example`: `MODEL_API_KEY=` and `MODEL_MODE=replay`.
 - Create an empty `docs/ai-corrections.md` with a short header.
 
-**Done when:** `npm run dev` shows a placeholder page; `npm run typecheck`, `npm run lint` and `npm test` (one passing test) all pass; CI passes on this PR; and `git diff <first-commit> -- task/ pack-version.json .claude/` shows no changes.
+**Done when:** `pnpm dev` shows a placeholder page; `pnpm typecheck`, `pnpm lint` and `pnpm test` (one passing test) all pass; CI passes on this PR; and `git diff <first-commit> -- task/ pack-version.json .claude/` shows no changes.
 
 ---
 

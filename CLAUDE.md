@@ -30,10 +30,11 @@ Invoice Reconciliation & Review Platform: Junior AI Engineer take-home, Assignme
 - Never read the answer fields in `task/invoices/seed.json` to produce results. The app must read the invoice documents.
 - Label every AI result as `live`, `replayed` or `simulated failure`.
 - Tests run in replay mode with no API key and never call the real model.
+- **Use pnpm only** (`pnpm add`, `pnpm <script>`, `pnpm dlx`). Never use npm or npx, and never commit a `package-lock.json`.
 
 ## Every ticket, before asking for review
 
-- Verification gates pass: `npm run typecheck`, `npm run lint`, `npm test` (set up in ticket 1).
+- Verification gates pass: `pnpm typecheck`, `pnpm lint`, `pnpm test` (set up in ticket 1).
 - Update `ai-workflow/` (`README.md` and `manifest.json`) for any AI configuration, prompt or model setting added or changed.
 - If you got something wrong and the user corrected it, add an entry to `docs/ai-corrections.md`: what was asked, what went wrong, how it was found and fixed.
 
