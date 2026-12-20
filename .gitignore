@@ -1,0 +1,12 @@
+# Dependencies and build output
+node_modules/
+.next/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets: keep MODEL_API_KEY in .env.local only
+.env*.local
+
+# Runtime database and stored uploads (reset with npm run reset)
+data/
