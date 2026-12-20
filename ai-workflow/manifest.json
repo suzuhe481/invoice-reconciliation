@@ -13,7 +13,7 @@
     "application_models_and_parameters": {
       "status": "not-used",
       "files": [],
-      "notes": "No model calls yet. Ticket 4 chooses between claude-haiku-5-5 and claude-sonnet-5-5 and records the model ID, max_tokens and effort."
+      "notes": "No model calls yet (ticket 3 added the reconciliation engine, which is plain TypeScript with no AI). Ticket 4 chooses between claude-haiku-5-5 and claude-sonnet-5-5 and records the model ID, max_tokens and effort."
     },
     "skills": {
       "status": "used",
@@ -83,6 +83,17 @@
       "saved_path": "docs/features/_template/",
       "version_or_commit": "d9aa68b",
       "used_during": "tickets 3 and 4",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Ticket 3 feature documents",
+      "category": "prompts_and_rules",
+      "purpose": "Filled-in spec, plan and tasks for the reconciliation engine (no AI); spec approved by the developer in plan review",
+      "original_path_or_scope": "docs/features/3-reconciliation-engine/",
+      "saved_path": "docs/features/3-reconciliation-engine/",
+      "version_or_commit": "ticket 3",
+      "used_during": "ticket 3",
       "status": "used",
       "redactions": []
     },
