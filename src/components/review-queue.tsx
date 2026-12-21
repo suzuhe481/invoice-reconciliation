@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { EntryView } from "@/lib/ingest";
 import type { Finding, References, Status, Summary } from "@/lib/reconcile";
 import type { HistoryItem } from "@/lib/corrections/history";
+import type { Insights } from "@/lib/insights";
 import { CORRECTABLE_FIELDS, type CorrectableField } from "@/lib/corrections/fields";
 import { isFailure, STATUSES } from "@/lib/reconcile";
 import {
@@ -25,7 +26,7 @@ import {
 // Review queue (PLAN.md section 5). Shows what the API returns; every status,
 // amount and finding comes from the reconciliation engine on the server.
 
-type QueueData = { entries: EntryView[]; summary: Summary; references: References };
+type QueueData = { entries: EntryView[]; summary: Summary; insights: Insights; references: References };
 
 async function fetchQueue(): Promise<QueueData> {
   const res = await fetch("/api/entries", { cache: "no-store" });
@@ -81,7 +82,8 @@ export function ReviewQueue() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Invoice review queue</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Status, amounts and findings are calculated in code. The AI only reads the invoice fields.
+            Status, amounts and findings are calculated in code. The AI only reads the invoice fields and drafts
+            notes from the verified findings.
           </p>
         </div>
         <div className="flex gap-2">
@@ -123,6 +125,7 @@ export function ReviewQueue() {
       )}
 
       {data && <SummaryBar summary={data.summary} />}
+      {data && data.entries.length > 0 && <InsightsPanel insights={data.insights} />}
 
       {data && (
         <nav aria-label="Filter by status" className="flex flex-wrap gap-2">
@@ -219,6 +222,40 @@ function SummaryBar({ summary }: { summary: Summary }) {
         value={money(summary.excluded_cents)}
         hint="Billed on duplicate and unresolved invoices; not counted"
       />
+    </section>
+  );
+}
+
+/** Computed in code from the findings (src/lib/insights.ts); not AI. */
+function InsightsPanel({ insights }: { insights: Insights }) {
+  const { top, categories, tied_with, improvement } = insights;
+  return (
+    <section aria-label="Insights" className="rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+      <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Insights</h2>
+      {!top ? (
+        <p className="text-zinc-600 dark:text-zinc-400">No findings: every invoice matches its PO and receipt.</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div>
+            <p>
+              Most common finding: <b>{top.label}</b> ({top.count} {top.count === 1 ? "invoice" : "invoices"}
+              {tied_with.length > 0 && <>, tied with {tied_with.length} other {tied_with.length === 1 ? "type" : "types"}</>}
+              ).
+            </p>
+            <ul className="mt-1 space-y-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              {categories.map((c) => (
+                <li key={c.category}>
+                  <span className="tabular-nums">{c.count}</span> · {c.label}: {c.invoices.join(", ")}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-zinc-500">Suggested process improvement</p>
+            <p>{improvement}</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -400,6 +437,12 @@ function Details({
           )}
         </Section>
 
+        {(entry.status === "discrepant" || entry.status === "unresolved") && (
+          <Section title="Discrepancy note">
+            <NotePanel note={entry.note} />
+          </Section>
+        )}
+
         <Section title="Review">
           <ReviewPanel entry={entry} onChange={onChange} />
         </Section>
@@ -408,6 +451,30 @@ function Details({
           <History items={entry.history} />
         </Section>
       </div>
+    </div>
+  );
+}
+
+/** The AI draft note for a flagged row. A failed note never changes the status. */
+function NotePanel({ note }: { note: EntryView["note"] }) {
+  if (!note) return <p className="text-zinc-500">No note drafted yet. Import or correct the entry to draft one.</p>;
+  return (
+    <div className="rounded-md border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
+      <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+          AI draft
+        </span>
+        <SourceBadge source={note.source} />
+        {note.model && <> · {note.model}</>}
+        {note.prompt_version && <> · prompt {note.prompt_version}</>}
+      </p>
+      {note.text ? (
+        <p>{note.text}</p>
+      ) : (
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Note unavailable: {note.error}. The status and findings above are unaffected.
+        </p>
+      )}
     </div>
   );
 }
