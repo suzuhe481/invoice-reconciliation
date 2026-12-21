@@ -18,9 +18,11 @@
         "src/lib/extract/schema.ts",
         "docs/model-comparison.md",
         "fixtures/model-comparison.json",
-        "fixtures/model-responses/"
+        "fixtures/model-responses/",
+        "src/lib/notes/live.ts",
+        "src/lib/notes/draft.ts"
       ],
-      "notes": "Invoice field extraction (ticket 4): claude-haiku-5-5 via @anthropic-ai/sdk messages.parse + zodOutputFormat, max_tokens 4096, output_config.effort 'low', adaptive thinking left at the model default, no temperature/top_p/top_k. Chosen over claude-sonnet-5-5 (both 49/49 fields correct on the 7 fixtures; Haiku ~1/20 the cost). MODEL_ID overrides the model. Prompt version extract-v1. Live responses saved under fixtures/model-responses/ for replay."
+      "notes": "Invoice field extraction (ticket 4): claude-haiku-5-5 via @anthropic-ai/sdk messages.parse + zodOutputFormat, max_tokens 4096, output_config.effort 'low', adaptive thinking left at the model default, no temperature/top_p/top_k. Chosen over claude-sonnet-5-5 (both 49/49 fields correct on the 7 fixtures; Haiku ~1/20 the cost). MODEL_ID overrides the model. Prompt version extract-v1. Live responses saved under fixtures/model-responses/ for replay. Discrepancy notes (ticket 7): same model (claude-haiku-5-5, MODEL_ID override) via messages.create, max_tokens 2048, output_config.effort 'low', plain text, no sampling parameters; prompt note-v1; input is the verified findings JSON only (no image). Notes are saved under fixtures/model-responses/<input-hash>.note.json for replay."
     },
     "skills": {
       "status": "used",
@@ -35,7 +37,7 @@
     "hooks_and_scripts": {
       "status": "used",
       "files": ["scripts/render-fixtures.sh", "scripts/compare-models.ts", "scripts/capture.ts"],
-      "notes": "No Claude Code hooks. scripts/render-fixtures.sh runs the unchanged task/invoices/render_invoices.py (Python 3 + Pillow >= 10.1) on a temporary copy to render the added fixture invoices. It makes no model calls. Ticket 4 adds two live-only tsx scripts that call the model with MODEL_API_KEY from .env.local: scripts/compare-models.ts (pnpm compare-models; candidate comparison) and scripts/capture.ts (pnpm capture; saves replay responses)."
+      "notes": "No Claude Code hooks. scripts/render-fixtures.sh runs the unchanged task/invoices/render_invoices.py (Python 3 + Pillow >= 10.1) on a temporary copy to render the added fixture invoices. It makes no model calls. Ticket 4 adds two live-only tsx scripts that call the model with MODEL_API_KEY from .env.local: scripts/compare-models.ts (pnpm compare-models; candidate comparison) and scripts/capture.ts (pnpm capture; saves replay responses). Ticket 7: pnpm capture --notes replays the saved extractions and drafts only the notes live."
     },
     "prompts_and_rules": {
       "status": "used",
@@ -46,9 +48,11 @@
         ".github/ISSUE_TEMPLATE/feature-epic.md",
         ".github/pull_request_template.md",
         "src/lib/extract/prompt.ts",
-        "src/lib/extract/schema.ts"
+        "src/lib/extract/schema.ts",
+        "src/lib/notes/prompt.ts",
+        "src/lib/notes/validate.ts"
       ],
-      "notes": "Feature document templates and sprint workflow templates. Application prompt: extract-v1 (ticket 4) in src/lib/extract/prompt.ts with the Zod output schema in schema.ts. Discrepancy-note prompt arrives in ticket 7."
+      "notes": "Feature document templates and sprint workflow templates. Application prompt: extract-v1 (ticket 4) in src/lib/extract/prompt.ts with the Zod output schema in schema.ts. Discrepancy-note prompt note-v1 (ticket 7) in src/lib/notes/prompt.ts, with a code check on every note in validate.ts (only IDs from the input, no blaming words)."
     },
     "tool_and_mcp_settings": {
       "status": "not-used",
@@ -206,9 +210,31 @@
       "redactions": []
     },
     {
+      "name": "Discrepancy note prompt and check",
+      "category": "prompts_and_rules",
+      "purpose": "Instruction (note-v1) for a 2-4 sentence note from the verified findings JSON only; code rejects notes with IDs not in the input or blaming language",
+      "original_path_or_scope": "src/lib/notes/prompt.ts, src/lib/notes/validate.ts",
+      "saved_path": "src/lib/notes/prompt.ts",
+      "version_or_commit": "note-v1 (ticket 7)",
+      "used_during": "ticket 7 onwards (application runtime)",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Discrepancy note model settings",
+      "category": "application_models_and_parameters",
+      "purpose": "claude-haiku-5-5, messages.create, max_tokens 2048, effort low, plain text, no sampling parameters, no image input",
+      "original_path_or_scope": "src/lib/notes/live.ts",
+      "saved_path": "src/lib/notes/live.ts",
+      "version_or_commit": "ticket 7",
+      "used_during": "ticket 7 onwards (application runtime)",
+      "status": "used",
+      "redactions": []
+    },
+    {
       "name": "Saved model responses",
       "category": "application_models_and_parameters",
-      "purpose": "Real extraction responses for replay mode (model ID, prompt version, timestamp, usage, raw output); one hand-written simulated failure",
+      "purpose": "Real extraction responses for replay mode (model ID, prompt version, timestamp, usage, raw output); one hand-written simulated failure; discrepancy notes for the four flagged fixtures (<input-hash>.note.json, captured 2026-12-20 with pnpm capture --notes)",
       "original_path_or_scope": "fixtures/model-responses/",
       "saved_path": "fixtures/model-responses/",
       "version_or_commit": "captured 2026-12-21 UTC",
