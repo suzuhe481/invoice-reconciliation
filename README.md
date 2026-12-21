@@ -118,7 +118,8 @@ An entry is `failed` with a reason, and the batch carries on, when:
 **API** (route handlers in `src/app/api/`):
 - `POST /api/import`: imports `task/invoices/images/`, `fixtures/invoices/` and `fixtures/simulated-failure/`, in that order, with files sorted by name.
 - `POST /api/upload`: one file, as multipart field `file`.
-- `GET /api/entries`: all entries plus summary totals.
+- `GET /api/entries`: all entries, summary totals, and the PO and receipt reference tables (so the UI can show the matched records).
+- `GET /api/entries/:id/file`: the stored document of one entry, for the preview. The path comes from the database, never from the request.
 
 **Re-capturing responses** (live, needs `MODEL_API_KEY` in `.env.local`):
 
@@ -126,6 +127,25 @@ An entry is `failed` with a reason, and the batch carries on, when:
 pnpm compare-models   # both candidate models on every fixture -> fixtures/model-comparison.json
 pnpm capture          # live batch import into a throwaway database; saves fixtures/model-responses/
 ```
+
+## Review queue
+
+The main page (`src/components/review-queue.tsx`) shows what the API returns. It decides nothing itself: every status, amount and finding comes from the engine. Formatting helpers are in `src/lib/queue/view.ts`.
+
+- **Header:** a count per status, plus two totals:
+  - **Recoverable:** the sum of positive differences on `discrepant` invoices only.
+  - **Excluded:** the billed amounts of `duplicate` and `unresolved` invoices, which are never totalled as recoverable.
+
+  `failed` entries have no amounts, so they appear only in the counts.
+- **Actions:** "Import invoices" (`POST /api/import`) and "Upload invoice" (one PNG, JPEG or PDF, `POST /api/upload`).
+- **Filter chips:** All, Reconciled, Discrepant, Unresolved, Duplicate, Failed.
+- **Rows:**
+  - Status icon: ✓ green reconciled, ✕ red discrepant, ? amber unresolved, ⧉ grey duplicate, ⚠ grey failed.
+  - Tooltip: the engine's most important finding (its first one).
+  - Invoice number, supplier, PO, billed, expected and difference. Unresolved and failed rows show "–" for amounts that were not calculated.
+  - Source label: `live`, `replayed`, `simulated failure`, or `not sent to model` for an unreadable file.
+  - Review state.
+- **Expanded row** (click or Enter): the invoice preview beside the extracted fields (or the failure reason); the matched PO and receipt records, or why none were used; the calculation step by step in dollars and cents; every finding with its numbers; and the model and prompt version.
 
 ## Ambiguities
 
