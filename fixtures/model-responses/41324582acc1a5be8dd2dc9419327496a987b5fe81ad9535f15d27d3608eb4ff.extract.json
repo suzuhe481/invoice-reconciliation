@@ -1,0 +1,11 @@
+{
+  "task": "extract",
+  "model": null,
+  "prompt_version": null,
+  "created_at": "2026-12-20T00:00:00.000Z",
+  "source_file": "fixtures/simulated-failure/simulated-failure.png",
+  "simulated": true,
+  "error": "Simulated failure: AI error 529 overloaded (hand-written fixture, no model was called)",
+  "raw_response": null,
+  "note": "SIMULATED FAILURE. Written by hand, not captured from a model. It stands in for an API error so the batch can be shown to continue past a failed extraction. Used in both live and replay mode."
+}

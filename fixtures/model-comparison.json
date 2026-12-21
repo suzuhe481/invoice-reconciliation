@@ -1,0 +1,336 @@
+{
+  "created_at": "2026-12-21T00:17:17.878Z",
+  "fields": [
+    "invoice_number",
+    "supplier_id",
+    "po_id",
+    "sku",
+    "quantity",
+    "unit_cents",
+    "total_cents"
+  ],
+  "results": [
+    {
+      "model": "claude-haiku-5-5",
+      "file": "task/invoices/images/clean.png",
+      "ms": 3924,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-1\",\"supplier_id\":\"S1\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "task/invoices/images/wrong-price.png",
+      "ms": 1441,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-2\",\"supplier_id\":\"S1\",\"po_id\":\"PO-2\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"24.00\",\"total\":\"120.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "task/invoices/images/duplicate.png",
+      "ms": 1592,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-1\",\"supplier_id\":\"S1\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "task/invoices/images/missing-reference.png",
+      "ms": 1312,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 68,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-3\",\"supplier_id\":\"S1\",\"po_id\":null,\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "fixtures/invoices/qty-over-received.png",
+      "ms": 1522,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-4\",\"supplier_id\":\"S2\",\"po_id\":\"PO-3\",\"sku\":\"ADP-1\",\"quantity\":10,\"unit_price\":\"15.00\",\"total\":\"150.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "fixtures/invoices/supplier-conflict.png",
+      "ms": 1531,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-5\",\"supplier_id\":\"S2\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-haiku-5-5",
+      "file": "fixtures/invoices/clean-pdf.pdf",
+      "ms": 1648,
+      "usage": {
+        "input_tokens": 2884,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-6\",\"supplier_id\":\"S1\",\"po_id\":\"PO-4\",\"sku\":\"HUB-1\",\"quantity\":3,\"unit_price\":\"25.00\",\"total\":\"75.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "task/invoices/images/clean.png",
+      "ms": 1085,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-1\",\"supplier_id\":\"S1\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "task/invoices/images/wrong-price.png",
+      "ms": 1033,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-2\",\"supplier_id\":\"S1\",\"po_id\":\"PO-2\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"24.00\",\"total\":\"120.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "task/invoices/images/duplicate.png",
+      "ms": 901,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-1\",\"supplier_id\":\"S1\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "task/invoices/images/missing-reference.png",
+      "ms": 825,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 68,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-3\",\"supplier_id\":\"S1\",\"po_id\":null,\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "fixtures/invoices/qty-over-received.png",
+      "ms": 805,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-4\",\"supplier_id\":\"S2\",\"po_id\":\"PO-3\",\"sku\":\"ADP-1\",\"quantity\":10,\"unit_price\":\"15.00\",\"total\":\"150.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "fixtures/invoices/supplier-conflict.png",
+      "ms": 813,
+      "usage": {
+        "input_tokens": 2103,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-5\",\"supplier_id\":\"S2\",\"po_id\":\"PO-1\",\"sku\":\"CAB-1\",\"quantity\":5,\"unit_price\":\"20.00\",\"total\":\"100.00\"}",
+      "wrong": []
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "file": "fixtures/invoices/clean-pdf.pdf",
+      "ms": 860,
+      "usage": {
+        "input_tokens": 2884,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 71,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "raw_response": "{\"invoice_number\":\"INV-6\",\"supplier_id\":\"S1\",\"po_id\":\"PO-4\",\"sku\":\"HUB-1\",\"quantity\":3,\"unit_price\":\"25.00\",\"total\":\"75.00\"}",
+      "wrong": []
+    }
+  ]
+}
