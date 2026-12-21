@@ -1,6 +1,154 @@
 # Invoice Reconciliation & Review Platform
 
-Junior AI Engineer take-home, Assignment B. This README grows ticket by ticket; setup, architecture and the rest are completed in ticket 8.
+Junior AI Engineer take-home, Assignment B. A small accounts-payable review app: a model reads supplier invoices (PNG, JPEG or PDF), plain TypeScript matches them to purchase orders and receipts and checks the amounts, and a reviewer works through a queue of discrepancies with AI-drafted notes.
+
+The business rules come from `task/invoices/domain.md` (the unchanged starter pack). Nothing here adds rules of its own; unclear points are listed under [Ambiguities](#ambiguities).
+
+## Submission contents
+
+| Required | Where |
+|---|---|
+| Working app: extraction → matching → calculations → saved results → review queue | `src/`; how to run it: [Setup and run](#setup-and-run), [Using the app](#using-the-app) |
+| Real model integration, with saved responses replayable without a key | [Storage, AI extraction and replay](#storage-ai-extraction-and-replay); responses in `fixtures/model-responses/` |
+| Dataset: supplied seeds and rules, additions, generation method | [Test data](#test-data); `task/invoices/`, `fixtures/` |
+| Five checked reference cases, expected results kept apart from app output | `fixtures/expected-results.json` (hand-checked answer key) |
+| Check results for the minimum demonstration | [`docs/results.md`](docs/results.md) |
+| Setup, architecture, model configuration, data assumptions, rounding rule, ambiguities, limitations | This README |
+| LLM usage note | [LLM usage note](#llm-usage-note) |
+| AI configuration | [`ai-workflow/README.md`](ai-workflow/README.md) and `ai-workflow/manifest.json` |
+| Mistakes the AI made and how they were caught | [`docs/ai-corrections.md`](docs/ai-corrections.md) |
+| Plan and ticket breakdown | `PLAN.md`; feature documents in `docs/features/` |
+
+## Setup and run
+
+Needs Node.js 24 and pnpm 10 (`corepack enable` gives the pnpm version pinned in `package.json`).
+
+```bash
+pnpm install     # pnpm may warn that it ignored esbuild's build script; that is harmless
+pnpm dev         # http://localhost:3000
+```
+
+No API key or `.env.local` is needed. The app runs in **replay mode** by default: model responses are read from `fixtures/model-responses/`, which were saved from real calls, and every result is labelled `replayed`.
+
+Checks (all run in replay mode and never call the model):
+
+```bash
+pnpm test        # Vitest: engine, answer key, replay import, corrections, notes, routes
+pnpm typecheck
+pnpm lint
+```
+
+**Live mode (optional).** Copy `ai-workflow/.env.example` to `.env.local`, set `MODEL_API_KEY` and `MODEL_MODE=live`, and restart `pnpm dev`. New documents are then sent to the model and labelled `live`. The key stays on the server.
+
+**Reset.** The database and uploaded files live in `data/` (git-ignored), so everything you do survives a restart. To start over: stop `pnpm dev`, run `pnpm reset` (deletes `data/`), start `pnpm dev` again, and import. Stop the server first, because a running server keeps using the deleted database file until it restarts.
+
+## Using the app
+
+### 1. Import the fixture invoices
+
+Click **Import invoices**. It reads every document committed in the repo, in this order:
+
+| Folder | Files | What you'll see |
+|---|---|---|
+| `task/invoices/images/` | `clean.png`, `duplicate.png`, `missing-reference.png`, `wrong-price.png` | INV-1 reconciled, second INV-1 duplicate, INV-3 unresolved (no PO), INV-2 discrepant (+$20.00) |
+| `fixtures/invoices/` | `clean-pdf.pdf`, `qty-over-received.png`, `supplier-conflict.png` | INV-6 reconciled (from a PDF), INV-4 discrepant (billed 10, received 8), INV-5 unresolved (PO belongs to another supplier) |
+| `fixtures/simulated-failure/` | `simulated-failure.png` | failed, labelled `simulated failure`; the batch carries on |
+
+The header shows a count per status, the **recoverable** total ($20.00, INV-2 only) and the **excluded** total (duplicate and unresolved invoices, never counted as recoverable). Use the filter chips to show one status. Hover a status icon to see its main finding. Importing again updates the same rows; it doesn't add invoices or undo corrections.
+
+### 2. Upload an invoice
+
+Click **Upload invoice** and pick a PNG, JPEG or PDF. Any file from the folders above works. In replay mode:
+
+- **A fixture file on an empty queue** (after `pnpm reset`), e.g. `fixtures/invoices/qty-over-received.png`: the saved response is replayed and the invoice is reconciled exactly as on import.
+- **A fixture file that is already in the queue**, e.g. `task/invoices/images/clean.png` after an import: it becomes a new row flagged **duplicate**, because the supplier ID and invoice number are already there (`domain.md` rule 4).
+- **Any other image** (a screenshot, a new invoice): it becomes a **failed** row, "No saved response for this file (replay mode)". Replay can only answer for documents whose responses were saved. Use live mode to read new documents.
+
+### 3. Inspect a row
+
+Click a row (or press Enter on it) to expand it. You'll see:
+- the invoice preview beside the extracted fields
+- the matched purchase order and receipt, or why none was used
+- the calculation step by step: expected = ordered quantity × agreed price, billed = billed quantity × billed price, difference = billed − expected
+- every finding with its numbers
+- the **AI draft** note (discrepant and unresolved rows), labelled `live` or `replayed`
+- the model and prompt version, the review panel, and the history
+
+### 4. Correct an extracted field
+
+Corrections are for fixing what the model **misread**. They aren't for making a real discrepancy go away.
+
+1. In the expanded row, click **Edit** beside a field.
+2. Type the new value, e.g. `25.00` for an amount. A blank PO means "none printed". Add an optional note.
+3. Click **Save and recheck**. The server reruns reconciliation over every entry and saves the result. The field is marked "corrected", the original value stays visible struck through, and the history records old → new and status before → after.
+
+The model read every fixture correctly, so there is no real misread to fix. Two ways to see a correction work:
+- **INV-6** (`clean-pdf.pdf`): change the unit price to `25.80`. The row becomes discrepant (billed $77.40, +$2.40, price and total findings). Change it back to `25.00` and it is reconciled again. This is demonstration check 5.
+- **INV-3** (`missing-reference.png`): set the PO to `PO-1`. The row becomes reconciled (Ambiguity 10).
+
+**Why INV-4 can't be "fixed".** INV-4 really does bill 10 units against PO-3's 10 ordered, but receipt RC-3 shows only 8 delivered. That is a true discrepancy, not a misread. If you change the quantity to 8, the received check passes, but 8 is below the 10 ordered and the expected amount stays 10 × $15.00. The row then shows "Billed less than ordered" and −$30.00. The total isn't used as the billed amount (Ambiguity 3), so editing it only changes the "total doesn't add up" check. The right action for INV-4 is a review decision (step 5).
+
+### 5. Mark an invoice reviewed
+
+Every row starts with review state **pending** (the Review column). That is the reviewer's decision, kept separate from the status the checks gave.
+
+1. In the expanded row's **Review** section, write a note (required), e.g. "Billed 10, received 8; asked supplier for a credit of 2 units."
+2. Click **Mark reviewed**. The Review column shows `reviewed`, the note is shown, and the history records it.
+
+The status doesn't change: a discrepant invoice stays discrepant after review. If you later correct a field on a reviewed row, it goes back to `pending` because the review was made against other numbers (Ambiguity 9).
+
+## Architecture
+
+```
+invoice file ──► src/lib/ingest.ts ──► src/lib/extract/ ──► model (live) or fixtures/model-responses/ (replay)
+                    │                       │  Zod-validated fields; amounts → cents by string handling
+                    ▼                       ▼
+              data/ (SQLite + files) ◄── src/lib/reconcile/  (pure TS: match, calculate, duplicates, status)
+                    │                       ▲
+                    │                 src/lib/corrections/  (reviewer edits → rerun the engine)
+                    ▼
+              src/lib/notes/ (AI draft note from the findings JSON, checked in code)
+              src/lib/insights.ts (finding categories, no AI)
+                    │
+                    ▼
+              src/app/api/* ──► src/components/review-queue.tsx
+```
+
+| Folder | Role | AI? |
+|---|---|---|
+| `src/lib/reconcile/` | Every business rule: matching, expected/billed/difference, findings, status, totals | No. No database or I/O either |
+| `src/lib/extract/` | Model call (live), saved responses (replay), output schema and validation | Yes: transcribes 7 fields |
+| `src/lib/notes/` | Draft note from verified findings, code check, replay | Yes: drafts text only |
+| `src/lib/corrections/` | Parse reviewer values, overlay corrections, history, review state | No |
+| `src/lib/db/` | SQLite schema and access (`better-sqlite3`) | No |
+| `src/lib/ingest.ts`, `insights.ts`, `queue/` | Pipeline, insights panel, formatting for the UI | No |
+| `src/app/api/` | Route handlers: import, upload, entries, file preview, corrections, review | No |
+| `src/components/review-queue.tsx` | The single page: queue, filters, expanded row | No; shows what the API returns |
+
+**Boundary:** the model only reads documents and drafts notes. It never decides a match, an amount or a status. Stack: Next.js 16 (App Router) + TypeScript, SQLite, Tailwind, Vitest, `@anthropic-ai/sdk`.
+
+## Model configuration
+
+| Use | Model | Settings | Prompt |
+|---|---|---|---|
+| Read one invoice into 7 fields | `claude-haiku-5-5` | structured output (`messages.parse` + Zod), `max_tokens` 4096, effort `low`, no sampling parameters | `extract-v1` (`src/lib/extract/prompt.ts`) |
+| Draft a discrepancy note | `claude-haiku-5-5` | `messages.create`, `max_tokens` 2048, effort `low`, plain text, findings JSON only (no image) | `note-v1` (`src/lib/notes/prompt.ts`) |
+
+`MODEL_ID` overrides the model; `MODEL_MODE` picks `live` or `replay` (default). Haiku was chosen over Sonnet after both read all 49 fixture fields correctly at about 1/20 the cost (`docs/model-comparison.md`). Details: [Storage, AI extraction and replay](#storage-ai-extraction-and-replay) and [Discrepancy notes and insights](#discrepancy-notes-and-insights).
+
+## Data assumptions
+
+From `domain.md`, applied as written:
+- One currency (USD), stored as integer cents. Tax, partial billing, foreign exchange and payment terms are out of scope.
+- Matching uses supplier ID + PO ID only, never amounts.
+- Expected = ordered quantity × agreed unit price. Billed quantity is compared with both ordered and received quantity.
+- Duplicates are identified by supplier ID + invoice number; duplicates and unresolved invoices are never totalled as recoverable.
+
+Added for this app, because the documents need them (each is also listed under Ambiguities):
+- One line item per invoice, as in both supplied layouts.
+- Billed amount = billed quantity × billed unit price (Ambiguity 3).
+- The first processed copy of an invoice is the original (Ambiguities 2 and 7).
+- A PO with no receipt counts as 0 received; several receipts are added up (Ambiguities 4 and 5).
 
 ## Test data
 
@@ -160,7 +308,7 @@ A reviewer can fix a misread field in the expanded row. The server reruns the en
 - **History:** each correction is a `corrections` row with the field, old → new, the time, the note, and the status before → after. "Mark reviewed" is a row in the same table (`field = review_state`), so one list shows both, oldest last on screen.
 - **Mark reviewed:** `POST /api/entries/:id/review` with `{ note }`. The note is required. The review state (`pending` → `reviewed`) is kept apart from the status: a reconciled invoice means "checks passed", not "approved".
 - **Demo check 5** (`tests/corrections.test.ts`):
-  1. The INV-6 PDF is read with the answer key's misread unit price (25.80). The entry matches `expected-results.json` → `corrections[0].before`.
+  1. The test simulates a misread: the replayed INV-6 unit price is changed to 25.80 before reconciliation (the real saved response reads 25.00). The entry matches `expected-results.json` → `corrections[0].before`.
   2. Correcting it to 25.00 gives `after` and the expected history row.
   3. Both are unchanged after the database is closed and reopened.
 - **Limitation:** a `failed` extraction has no fields, so it can't be corrected by hand. Rerun the extraction instead.
@@ -227,3 +375,26 @@ On the fixtures, PO reference problems are the most common (INV-3 has no PO, and
 10. **Correcting a PO reference onto a missing-reference invoice.** Allowed as a reviewer correction (PLAN.md §9 #5) and recorded in history. The original extraction stays unresolved in the record. For example, setting INV-3's PO to PO-1 makes it `reconciled` (5 × 2000 = 10000, received 5).
 11. **"Most common finding type" with one invoice per code.** In the fixtures every finding code appears once, so a raw count is a six-way tie. Decision: group codes into categories (PO reference, price, quantity, item, total, duplicate, extraction failure), count each invoice once per category, and break ties in that fixed order. The improvement texts are fixed suggestions per category, not business rules; they never change a status.
 12. **When a note can be wrong.** `domain.md` has no rule for notes. Decision: the model only sees the findings JSON; code rejects notes that cite unknown IDs or use blaming words, and a failed note never changes the status. Sentence count (2–4) is asked for in the prompt but not enforced.
+
+## Known limitations
+
+- **Replay only knows the committed documents.** Without a key, a new document fails with "No saved response". Reading new documents needs live mode.
+- **One line item per invoice.** Both supplied layouts have one line; multi-line invoices aren't supported.
+- **A failed extraction can't be corrected by hand.** It has no fields to edit; re-import it (in live mode for a real retry).
+- **Corrections can't make a real discrepancy disappear**, by design (see INV-4 in [Using the app](#4-correct-an-extracted-field)). Review state has two values only, `pending` and `reviewed`; there is no approve/reject workflow or payment step.
+- **Notes:** the 2–4 sentence length is asked for but not enforced. In replay mode, a correction that changes the findings has no saved note, so the row shows "No saved note for these findings".
+- **Local only:** SQLite in `data/`, one user, no authentication, no deployment.
+- **Small evidence base:** seven fictional documents in two layouts. The checks show the rules are applied to these cases; they say nothing about accuracy on real invoices.
+
+## LLM usage note
+
+**Tools and models.**
+- Development: Claude Code 2.1.353 (CLI) with `claude-opus-5-5` (Opus 5.5) at effort `high`, plan mode, and the `frontend-design` plugin for the review queue UI. The supplied `generate-assignment-data` skill guided fixture preparation.
+- Application: `claude-haiku-5-5` for extraction and draft notes ([Model configuration](#model-configuration)).
+- Full records: `ai-workflow/README.md` and `ai-workflow/manifest.json`.
+
+**What was generated.** Claude Code wrote essentially all of the code, tests and documentation, one GitHub ticket at a time. I reviewed every change before it was committed and merged each PR myself after CI passed. What was checked by hand rather than trusted: the answer key (`fixtures/expected-results.json`, calculated from `domain.md`, never from app output), the added fixture cases and their rendered images, the saved model responses and notes, and the app's behaviour in the browser for each ticket.
+
+**One representative instruction.** Every ticket followed the workflow fixed in `CLAUDE.md`: read `PLAN.md`, the issue and `domain.md`; propose a plan and wait for approval; for tickets 3 and 4 write a spec that stays **Draft** until I approve it; pass `pnpm typecheck`, `pnpm lint` and `pnpm test`; stop for my review before any commit. A typical prompt was: *"Read the CLAUDE.md, the PLAN.md file, and GitHub issue #8. Create an appropriate branch and complete this ticket. Implement it, update tests as necessary or required, and run any verification checks. Stop before committing or creating the PR so I can review locally."*
+
+**One correction** (`docs/ai-corrections.md` #1). In ticket 4, Claude designed storage to key each entry by the file's sha256, following PLAN.md's "same file = reprocess the existing entry". The seed's `duplicate.png` is byte-for-byte identical to `clean.png`, so the duplicate would have been folded into the clean invoice and never flagged, breaking check 3. It was caught when the first live capture saved six responses for seven documents. Hashing the images showed the identical pair. The fix keys entries by submission and leaves duplicate detection to the engine (supplier ID + invoice number). It is recorded as Ambiguity 6 and covered by `tests/ingest.test.ts`. Lesson kept: check assumptions against the fixture files themselves before designing around them.
