@@ -3,12 +3,12 @@
     "development_tools_and_models": {
       "status": "used",
       "files": ["ai-workflow/README.md"],
-      "notes": "Claude Code 2.1.353 with claude-opus-5-5 (Opus 5.5), default settings."
+      "notes": "Claude Code 2.1.353 with claude-opus-5-5 (Opus 5.5). User-level effortLevel 'high'; plan mode for every ticket. Otherwise default settings."
     },
     "plugins_and_extensions": {
-      "status": "not-used",
-      "files": [],
-      "notes": "None used so far. Reviewed again in ticket 8."
+      "status": "used",
+      "files": ["ai-workflow/README.md"],
+      "notes": "frontend-design@claude-plugins-official (official marketplace), enabled in user-level ~/.claude/settings.json and used for design guidance on the review queue UI. Not exportable as a project file; restore with /plugin install frontend-design@claude-plugins-official. Sanitized settings excerpt in ai-workflow/README.md."
     },
     "application_models_and_parameters": {
       "status": "used",
@@ -32,7 +32,7 @@
     "agent_instructions_and_subagents": {
       "status": "used",
       "files": ["CLAUDE.md", "PLAN.md"],
-      "notes": "Project instructions and plan, read at the start of every session. No subagent definitions."
+      "notes": "Project instructions and plan, read at the start of every session. User-level ~/.claude/CLAUDE.md exists but is empty, so nothing copied. No subagent definitions."
     },
     "hooks_and_scripts": {
       "status": "used",
@@ -50,9 +50,10 @@
         "src/lib/extract/prompt.ts",
         "src/lib/extract/schema.ts",
         "src/lib/notes/prompt.ts",
-        "src/lib/notes/validate.ts"
+        "src/lib/notes/validate.ts",
+        "docs/ai-corrections.md"
       ],
-      "notes": "Feature document templates and sprint workflow templates. Application prompt: extract-v1 (ticket 4) in src/lib/extract/prompt.ts with the Zod output schema in schema.ts. Discrepancy-note prompt note-v1 (ticket 7) in src/lib/notes/prompt.ts, with a code check on every note in validate.ts (only IDs from the input, no blaming words)."
+      "notes": "Feature document templates and sprint workflow templates. Application prompt: extract-v1 (ticket 4) in src/lib/extract/prompt.ts with the Zod output schema in schema.ts. Discrepancy-note prompt note-v1 (ticket 7) in src/lib/notes/prompt.ts, with a code check on every note in validate.ts (only IDs from the input, no blaming words). docs/ai-corrections.md logs AI mistakes and their fixes."
     },
     "tool_and_mcp_settings": {
       "status": "not-used",
@@ -62,7 +63,7 @@
     "permissions_and_environment_names": {
       "status": "used",
       "files": ["ai-workflow/.env.example", ".github/workflows/ci.yml"],
-      "notes": "Environment variable names only: MODEL_API_KEY (server-only, in uncommitted .env.local), MODEL_MODE (live | replay, default replay) and MODEL_ID (optional model override, default claude-haiku-5-5). DATA_DIR and MODEL_RESPONSES_DIR are test-only path overrides. CI runs with MODEL_MODE=replay and no key."
+      "notes": "Environment variable names only: MODEL_API_KEY (server-only, in uncommitted .env.local), MODEL_MODE (live | replay, default replay) and MODEL_ID (optional model override, default claude-haiku-5-5). DATA_DIR and MODEL_RESPONSES_DIR are test-only path overrides. CI runs with MODEL_MODE=replay and no key. User-level settings: only effortLevel and enabledPlugins applied (excerpt in ai-workflow/README.md); no permission rules were added at project or user level; nothing redacted."
     }
   },
   "configuration_records": [
@@ -252,8 +253,65 @@
       "used_during": "ticket 4",
       "status": "used",
       "redactions": []
+    },
+    {
+      "name": "User-level Claude Code settings (sanitized excerpt)",
+      "category": "development_tools_and_models",
+      "purpose": "effortLevel 'high' for development sessions and the enabled frontend-design plugin",
+      "original_path_or_scope": "~/.claude/settings.json (user scope)",
+      "saved_path": "ai-workflow/README.md#user-level-configuration",
+      "version_or_commit": "ticket 8",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": [
+        "Only the two relevant keys copied; other user files (history, sessions, caches, memory) excluded as unrelated"
+      ]
+    },
+    {
+      "name": "frontend-design plugin",
+      "category": "plugins_and_extensions",
+      "purpose": "Design guidance for the review queue UI",
+      "original_path_or_scope": "frontend-design@claude-plugins-official (user scope)",
+      "saved_path": "not-exportable (restore with /plugin install)",
+      "version_or_commit": "official marketplace",
+      "used_during": "ticket 5 (review queue UI)",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Sprint-board workflow",
+      "category": "prompts_and_rules",
+      "purpose": "One GitHub issue per ticket (#1-#9), one branch and PR each, plan approval, review before commit, CI before merge, developer merges",
+      "original_path_or_scope": "GitHub issues and PRs; .github/",
+      "saved_path": "ai-workflow/README.md#sprint-board-workflow",
+      "version_or_commit": "all tickets",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "AI corrections log",
+      "category": "prompts_and_rules",
+      "purpose": "Mistakes the AI made, how they were found and fixed; source of the LLM usage note's correction",
+      "original_path_or_scope": "docs/ai-corrections.md",
+      "saved_path": "docs/ai-corrections.md",
+      "version_or_commit": "tickets 4 and 8",
+      "used_during": "all tickets",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Minimum demonstration results",
+      "category": "prompts_and_rules",
+      "purpose": "Expected vs observed results for the five checks, from a fresh-clone replay run",
+      "original_path_or_scope": "docs/results.md",
+      "saved_path": "docs/results.md",
+      "version_or_commit": "ticket 8",
+      "used_during": "ticket 8",
+      "status": "used",
+      "redactions": []
     }
   ],
-  "replay_command": "pnpm install && pnpm dev   # MODEL_MODE defaults to replay; then POST /api/import. Tests: pnpm test (replay, no key)",
-  "workflow_example_path": "pending (ticket 8)"
+  "replay_command": "pnpm install && pnpm dev   # MODEL_MODE defaults to replay, no key needed; click 'Import invoices' (or POST /api/import). Tests: pnpm test (replay, no key)",
+  "workflow_example_path": "ai-workflow/README.md#one-workflow-example"
 }

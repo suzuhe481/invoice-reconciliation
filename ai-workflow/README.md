@@ -1,6 +1,6 @@
 # AI workflow used during this exercise
 
-This file records the AI tools, models and configuration used to build the Invoice Reconciliation & Review Platform. It grows with each ticket. `manifest.json` in this folder holds the matching machine-readable records. Categories that weren't used are marked `not-used`.
+This file records the AI tools, models and configuration used to build the Invoice Reconciliation & Review Platform. `manifest.json` in this folder holds the matching machine-readable records. Categories that weren't used are marked `not-used`.
 
 ## Tools and models
 
@@ -8,7 +8,7 @@ This file records the AI tools, models and configuration used to build the Invoi
 
 | Tool | Version | Model | Settings changed |
 |---|---|---|---|
-| Claude Code (CLI) | 2.1.353 | `claude-opus-5-5` (Opus 5.5) | Defaults. Plan mode is used to get approval before code is written (see `CLAUDE.md`). |
+| Claude Code (CLI) | 2.1.353 | `claude-opus-5-5` (Opus 5.5) | User-level `effortLevel: "high"`; `frontend-design` plugin enabled (see below). Otherwise defaults. Plan mode is used to get approval before code is written (see `CLAUDE.md`). |
 
 Supporting tools: Node.js 24.13.1, pnpm 10.30.1, Next.js 16.5.3 (`create-next-app`), Vitest 5. Python 3.12 + Pillow 10.2 to run the starter's `render_invoices.py` for fixtures (ticket 2).
 
@@ -49,12 +49,45 @@ All project configuration is at its normal location in the repository and is ver
 | `.github/ISSUE_TEMPLATE/feature-epic.md` | Workflow template | Shape of each sprint ticket |
 | `.github/pull_request_template.md` | Workflow template | Shape of each PR description |
 | `.github/workflows/ci.yml` | CI | Checks the starter files are unchanged; runs typecheck, lint and test in replay mode with no API key |
+| `docs/ai-corrections.md` | Correction log | Mistakes the AI made, how they were found and fixed; quoted in the LLM usage note |
+| `docs/results.md` | Check results | The five minimum-demonstration checks: expected, observed, pass/fail |
 
-User-level configuration: none copied yet. Ticket 8 reviews which user-level settings applied and adds sanitized excerpts.
+### Sprint-board workflow
+
+The work was split into GitHub issues, one per ticket (#1–#8 from `PLAN.md` §7, plus #9 for the npm → pnpm switch), each written with `.github/ISSUE_TEMPLATE/feature-epic.md`. For each ticket:
+
+1. A new Claude Code session reads `CLAUDE.md`, `PLAN.md`, the issue and `domain.md`, then proposes a plan in plan mode. Nothing is written until the developer approves it.
+2. Tickets 3 and 4 also get `docs/features/<n>-<slug>/spec.md`, `plan.md` and `tasks.md`; the spec stays **Draft** until the developer marks it Approved.
+3. Work happens on `hector/<issue>-<slug>`. `pnpm typecheck`, `pnpm lint` and `pnpm test` must pass, and the developer reviews the diff before each commit.
+4. The PR uses `.github/pull_request_template.md`. CI must pass, and the developer merges; Claude never merges.
+
+### User-level configuration
+
+Only these user-level Claude Code settings applied to this exercise. Sanitized excerpt of `~/.claude/settings.json` (the file holds nothing else relevant):
+
+```json
+{
+  "enabledPlugins": {
+    "frontend-design@claude-plugins-official": true
+  },
+  "effortLevel": "high"
+}
+```
+
+- `effortLevel: "high"`: the reasoning effort for every development session.
+- `frontend-design` (official plugin marketplace, skill `frontend-design:frontend-design`): design guidance used for the review queue UI (ticket 5). Restore with `/plugin install frontend-design@claude-plugins-official`.
+- `~/.claude/CLAUDE.md` exists but is empty, so nothing is copied.
+- Left out as unrelated or personal: session history, transcripts, caches, project memory and other plugins' data under `~/.claude/`. No secrets were in the copied settings, so nothing was redacted. The application's key is only in the uncommitted `.env.local`; `ai-workflow/.env.example` lists the variable names.
 
 ## One workflow example
 
-To be completed in ticket 8, using an entry from `docs/ai-corrections.md`.
+Ticket 4 (storage, extraction and replay), from `docs/ai-corrections.md` #1.
+
+1. **Task given to the AI:** plan ticket 4 following `PLAN.md` §9 #3: "Reprocessing the same file: treated as reprocessing the existing entry, not a new invoice."
+2. **Output:** an approved design that keyed each entry by the file's sha256.
+3. **How it was checked:** the first live `pnpm capture` run saved six responses for seven documents. Hashing the seed images showed that `duplicate.png` is byte-for-byte identical to `clean.png`, so the duplicate invoice would have been merged into the clean one and never flagged. That breaks demonstration check 3 and `domain.md` rule 4.
+4. **Correction:** entries are keyed by submission (`import:<path>` or `upload:<uuid>`). Identical bytes still share one stored file and one saved response, and the engine decides duplicates by supplier ID + invoice number. The developer chose this option. It is README Ambiguity 6, and `tests/ingest.test.ts` checks the duplicate against the answer key.
+5. **What changed in the workflow:** check assumptions about fixture data against the files themselves (hash, open, read) before designing around them.
 
 ## Reproduce or replay
 
@@ -64,8 +97,19 @@ pnpm test        # replay mode, no API key needed
 pnpm dev         # http://localhost:3000
 ```
 
-Replay is the default (`MODEL_MODE=replay`). It reads `fixtures/model-responses/` and needs no key. Start `pnpm dev`, then `curl -X POST localhost:3000/api/import`. To call the model live, put `MODEL_API_KEY` in `.env.local` and set `MODEL_MODE=live`. `pnpm capture` re-saves every response. The full instructions are written in ticket 8. No Claude Code hooks are configured. To re-render the fixture invoices: `bash scripts/render-fixtures.sh` (needs Pillow ≥ 10.1).
+Replay is the default (`MODEL_MODE=replay`). It reads `fixtures/model-responses/` and needs no key. Open the app and click "Import invoices" (or `curl -X POST localhost:3000/api/import`). Results are labelled `replayed`, and the simulated failure `simulated failure`. Step-by-step usage is in the main README's "Using the app".
+
+- **Live:** copy `ai-workflow/.env.example` to `.env.local`, set `MODEL_API_KEY` and `MODEL_MODE=live`, and restart. Results are labelled `live`.
+- **Re-capture replay files:** `pnpm capture` (everything) or `pnpm capture --notes` (notes only); `pnpm compare-models` re-runs the model comparison.
+- **Re-render the fixture invoices:** `bash scripts/render-fixtures.sh` (needs Pillow ≥ 10.1).
+- **Restore the development setup:** install Claude Code, open this repo (it picks up `CLAUDE.md` and `.claude/skills/`), set `effortLevel` to `high` and install the `frontend-design` plugin as above. No hooks, subagents or MCP servers are configured.
 
 ## Decisions and limitations
 
-To be completed in ticket 8.
+- **Default setup on purpose.** One `CLAUDE.md`, one plan, one supplied skill and one plugin. No custom agents, hooks or MCP servers: the task didn't need them, and the brief gives them no credit.
+- **Gates instead of trust.** Plan approval, Draft specs, the three verification commands, review before every commit and CI before every merge are where AI output got checked. The two entries in `docs/ai-corrections.md` were caught that way.
+- **Hand-written answer key.** `fixtures/expected-results.json` was calculated by hand from `domain.md` and is never generated from the app, so the tests can catch the AI's own logic errors.
+- **Replay first.** Every real response is saved with its model ID, prompt version and usage, so reviewers and CI run the full flow without a key. The cost is that replay only knows the committed documents.
+- **Narrow model role.** The model only transcribes fields and drafts notes. Rules live in plain TypeScript where they can be tested; notes are checked in code before they are shown.
+- **Model choice by measurement.** Haiku and Sonnet were compared on all seven fixtures (`docs/model-comparison.md`); both were 49/49, so the cheaper Haiku is the default.
+- **Limitations:** the comparison covers only seven fictional documents; `effortLevel` and plugin settings are user-level, so another engineer must set them by hand; Claude Code's chat transcripts aren't included (the brief doesn't require them).
