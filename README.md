@@ -116,9 +116,9 @@ An entry is `failed` with a reason, and the batch carries on, when:
 - replay mode has no saved response for the file
 
 **API** (route handlers in `src/app/api/`):
-- `POST /api/import`: imports `task/invoices/images/`, `fixtures/invoices/` and `fixtures/simulated-failure/`, in that order, with files sorted by name.
+- `POST /api/import`: imports `task/invoices/images/`, `fixtures/invoices/` and `fixtures/simulated-failure/`, in that order, with files sorted by name, then drafts discrepancy notes.
 - `POST /api/upload`: one file, as multipart field `file`.
-- `GET /api/entries`: all entries, summary totals, and the PO and receipt reference tables (so the UI can show the matched records).
+- `GET /api/entries`: all entries (each with its current note), summary totals, insights, and the PO and receipt reference tables (so the UI can show the matched records).
 - `GET /api/entries/:id/file`: the stored document of one entry, for the preview. The path comes from the database, never from the request.
 
 **Re-capturing responses** (live, needs `MODEL_API_KEY` in `.env.local`):
@@ -126,6 +126,7 @@ An entry is `failed` with a reason, and the batch carries on, when:
 ```bash
 pnpm compare-models   # both candidate models on every fixture -> fixtures/model-comparison.json
 pnpm capture          # live batch import into a throwaway database; saves fixtures/model-responses/
+pnpm capture --notes  # replays the saved extractions; drafts only the notes live
 ```
 
 ## Review queue
@@ -164,6 +165,49 @@ A reviewer can fix a misread field in the expanded row. The server reruns the en
   3. Both are unchanged after the database is closed and reopened.
 - **Limitation:** a `failed` extraction has no fields, so it can't be corrected by hand. Rerun the extraction instead.
 
+## Discrepancy notes and insights
+
+**AI draft notes** (`src/lib/notes/`). For each `discrepant` or `unresolved` entry, code builds a small JSON input from the engine's result:
+- the invoice number, supplier, SKU and printed PO reference
+- the matched PO and receipt IDs
+- expected, billed and difference, already formatted as `$120.00 (12000 cents)`
+- whether the entry counts toward the recoverable total (never for unresolved)
+- the findings with their numbers
+
+The model (`claude-haiku-5-5`, effort `low`, `max_tokens` 2048, prompt `note-v1`) gets only that JSON, never the image, and writes 2–4 sentences. It is told to:
+- cite the given IDs
+- copy amounts instead of calculating
+- describe a difference neutrally, never as wrongdoing
+- add nothing that isn't in the input
+
+Before a note is shown, code checks it (`validate.ts`). A note fails if:
+- it is empty
+- it cites an invoice, PO, receipt or supplier ID that isn't in the input
+- it uses blaming words (fraud, deliberate, …)
+- the model refused or was cut off
+
+A failed note is stored with its reason and shown as "Note unavailable". It never changes the status or the result.
+
+- **Replay:** notes are saved like extractions, as `fixtures/model-responses/<input-hash>.note.json`. The hash covers the input JSON and the prompt version, so a saved note replays only for exactly the findings it was written from. Labels are `live`, `replayed` or `simulated failure`, plus an "AI draft" badge in the expanded row.
+- **When notes are drafted:** after `POST /api/import`, after an upload, and after a correction. Each entry stores its note attempts in the `notes` table with the input hash. The row shows only the note for its current findings, so a note for old numbers is never shown. In replay mode, a correction that changes the findings gives "No saved note for these findings (replay mode)".
+- **Capture:** `pnpm capture --notes` replays the saved extractions and drafts the notes live (`pnpm capture` re-captures everything). The four fixture notes (INV-2, INV-3, INV-4, INV-5) were captured this way and checked by hand: each cites only IDs and amounts from its findings.
+
+**Insights panel** (`src/lib/insights.ts`, no AI). Findings are grouped into categories:
+- PO reference (missing, unknown or another supplier's PO)
+- unit price
+- quantity (ordered or received)
+- item
+- invoice total
+- duplicate
+- extraction failure
+
+Each invoice counts once per category. The panel shows:
+- the count and invoices for each category
+- the most common category, with ties broken in that fixed order
+- one fixed process improvement for it, filled in with the supporting invoices
+
+On the fixtures, PO reference problems are the most common (INV-3 has no PO, and INV-5's PO belongs to another supplier). The suggestion is: "Require a valid PO number from the supplier on every invoice: 2 invoices (INV-3, INV-5) couldn't be matched to a purchase order."
+
 ## Ambiguities
 
 1. **Billed quantity ≠ received quantity.** `domain.md` says to compare billed quantity with received quantity but names no status. Decision: `discrepant`, with a quantity finding, even when the amount difference is 0 (INV-4).
@@ -181,3 +225,5 @@ A reviewer can fix a misread field in the expanded row. The server reruns the en
 8. **Re-importing an entry with corrections.** Not covered by `domain.md`. Decision: the new extraction is saved as its own row, then each field's latest correction is applied over it again, so history and current fields stay consistent. A failed re-extraction stays failed.
 9. **Correcting a reviewed entry.** Decision: the review state goes back to `pending` and the review note is cleared, because the review was made against other numbers. The earlier review stays in the history.
 10. **Correcting a PO reference onto a missing-reference invoice.** Allowed as a reviewer correction (PLAN.md §9 #5) and recorded in history. The original extraction stays unresolved in the record. For example, setting INV-3's PO to PO-1 makes it `reconciled` (5 × 2000 = 10000, received 5).
+11. **"Most common finding type" with one invoice per code.** In the fixtures every finding code appears once, so a raw count is a six-way tie. Decision: group codes into categories (PO reference, price, quantity, item, total, duplicate, extraction failure), count each invoice once per category, and break ties in that fixed order. The improvement texts are fixed suggestions per category, not business rules; they never change a status.
+12. **When a note can be wrong.** `domain.md` has no rule for notes. Decision: the model only sees the findings JSON; code rejects notes that cite unknown IDs or use blaming words, and a failed note never changes the status. Sentence count (2–4) is asked for in the prompt but not enforced.

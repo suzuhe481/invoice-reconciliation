@@ -17,10 +17,13 @@ Supporting tools: Node.js 24.13.1, pnpm 10.30.1, Next.js 16.5.3 (`create-next-ap
 | Task | Model | Parameters | Prompt | Where |
 |---|---|---|---|---|
 | Read one invoice (PNG/JPEG image block or PDF document block) into 7 fields | `claude-haiku-5-5` | `max_tokens` 4096, `output_config.effort` `low`, structured output via `messages.parse` + `zodOutputFormat`, no sampling parameters | `extract-v1` | `src/lib/extract/` |
+| Draft a 2–4 sentence discrepancy note for a `discrepant` or `unresolved` entry from the verified findings JSON (text only, no image) | `claude-haiku-5-5` (same `MODEL_ID` override) | `messages.create`, `max_tokens` 2048, `output_config.effort` `low`, plain-text output, no sampling parameters | `note-v1` | `src/lib/notes/` |
 
 How the model was chosen: `claude-haiku-5-5` and `claude-sonnet-5-5` were both run on all 7 fixture documents (`pnpm compare-models`). Both got 49/49 fields right, and Haiku cost about 1/20 as much. Details are in `docs/model-comparison.md`.
 
-The model only transcribes. Amounts come back as printed text and are converted to cents in code. Matching, calculations, duplicates and status stay in `src/lib/reconcile/`.
+The model only transcribes and drafts notes. Amounts come back as printed text and are converted to cents in code. Matching, calculations, duplicates and status stay in `src/lib/reconcile/`.
+
+Notes (ticket 7) are checked in code before they are shown (`src/lib/notes/validate.ts`). A note is rejected if it is empty, cites an invoice, PO, receipt or supplier ID that isn't in its input, or uses blaming words. A rejected or failed note is stored with its reason and never changes the status. Notes are saved and replayed as `fixtures/model-responses/<input-hash>.note.json`, where the hash covers the input and the prompt version. The four fixture notes were captured live with `pnpm capture --notes` on 2026-12-20 and read by hand. The insights panel uses no model.
 
 Environment variable names are in `ai-workflow/.env.example`:
 - `MODEL_API_KEY`: server-only, kept in an uncommitted `.env.local`
@@ -41,7 +44,8 @@ All project configuration is at its normal location in the repository and is ver
 | `scripts/render-fixtures.sh` | Script | Runs the unchanged `render_invoices.py` on a temporary copy to render `fixtures/invoices/`. No model calls |
 | `docs/features/4-storage-extraction-replay/` | Feature documents | Ticket 4's spec (approved in plan review), plan and tasks |
 | `src/lib/extract/prompt.ts`, `schema.ts` | Application prompt + output schema | Extraction instruction (`extract-v1`) and the Zod schema the model must return |
-| `scripts/compare-models.ts`, `scripts/capture.ts` | Scripts (live only) | Model comparison, and capture of replay responses into `fixtures/model-responses/` |
+| `src/lib/notes/prompt.ts`, `validate.ts` | Application prompt + output check | Discrepancy-note instruction (`note-v1`) and the code check on every drafted note |
+| `scripts/compare-models.ts`, `scripts/capture.ts` | Scripts (live only) | Model comparison, and capture of replay responses into `fixtures/model-responses/` (`--notes`: notes only) |
 | `.github/ISSUE_TEMPLATE/feature-epic.md` | Workflow template | Shape of each sprint ticket |
 | `.github/pull_request_template.md` | Workflow template | Shape of each PR description |
 | `.github/workflows/ci.yml` | CI | Checks the starter files are unchanged; runs typecheck, lint and test in replay mode with no API key |

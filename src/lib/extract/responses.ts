@@ -1,12 +1,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-// Saved model responses, one file per document and task:
-// fixtures/model-responses/<file-sha256>.<task>.json. Live mode writes them;
+// Saved model responses, one file per input and task:
+// fixtures/model-responses/<sha256>.<task>.json, where the hash is the
+// document's bytes (extract) or the note input (note). Live mode writes them;
 // replay mode reads them, so the app runs without an API key.
 
+export type ResponseTask = "extract" | "note";
+
 export type SavedResponse = {
-  task: "extract";
+  task: ResponseTask;
   model: string | null;
   prompt_version: string | null;
   created_at: string;
@@ -27,16 +30,16 @@ export type SavedResponse = {
 export const responsesDir = (): string =>
   path.resolve(process.env.MODEL_RESPONSES_DIR ?? path.join("fixtures", "model-responses"));
 
-export const responsePath = (sha: string, task = "extract"): string =>
+export const responsePath = (sha: string, task: ResponseTask = "extract"): string =>
   path.join(responsesDir(), `${sha}.${task}.json`);
 
-export function readSavedResponse(sha: string): SavedResponse | null {
-  const file = responsePath(sha);
+export function readSavedResponse(sha: string, task: ResponseTask = "extract"): SavedResponse | null {
+  const file = responsePath(sha, task);
   if (!existsSync(file)) return null;
   return JSON.parse(readFileSync(file, "utf8")) as SavedResponse;
 }
 
 export function writeSavedResponse(sha: string, saved: SavedResponse): void {
   mkdirSync(responsesDir(), { recursive: true });
-  writeFileSync(responsePath(sha), JSON.stringify(saved, null, 2) + "\n");
+  writeFileSync(responsePath(sha, saved.task), JSON.stringify(saved, null, 2) + "\n");
 }

@@ -55,6 +55,19 @@ CREATE TABLE IF NOT EXISTS corrections (
   status_after TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS notes (
+  -- AI-drafted discrepancy notes. One row per attempt; a note belongs to the
+  -- exact findings it was drafted from (input_hash), so a stale note is never shown.
+  id INTEGER PRIMARY KEY,
+  entry_id INTEGER NOT NULL REFERENCES entries(id),
+  input_hash TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('live', 'replayed', 'simulated failure')),
+  model TEXT,
+  prompt_version TEXT,
+  text TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL
+);
 `;
 
 export const dataDir = (): string => path.resolve(process.env.DATA_DIR ?? "data");

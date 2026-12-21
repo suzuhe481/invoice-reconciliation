@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "@/lib/db";
 import { importFixtures, ingestFile, listEntries, type EntryView } from "@/lib/ingest";
+import { generateNotes } from "@/lib/notes";
 
 // Full pipeline in replay mode: the fixture documents go in, the saved model
 // responses are replayed, the engine reconciles, SQLite stores the entries.
@@ -100,6 +101,55 @@ describe("batch import in replay mode", () => {
     expect(summary.counts).toEqual({ ...answers.summary.counts, failed: 1 });
     expect(summary.recoverable_cents).toBe(answers.summary.recoverable_cents);
     expect(summary.excluded_cents).toBe(answers.summary.excluded_cents);
+  });
+});
+
+describe("discrepancy notes in replay mode", () => {
+  beforeAll(async () => {
+    await generateNotes();
+    entries = listEntries().entries;
+  });
+
+  const flagged = () => entries.filter((e) => e.status === "discrepant" || e.status === "unresolved");
+
+  it("every flagged fixture has a replayed note; other rows have none", () => {
+    expect(flagged().map((e) => e.fields).map((f) => ("failed" in f ? null : f.invoice_number)).sort()).toEqual([
+      "INV-2",
+      "INV-3",
+      "INV-4",
+      "INV-5",
+    ]);
+    for (const e of flagged()) {
+      expect(e.note, e.file_name).toMatchObject({ source: "replayed", error: null, prompt_version: "note-v1" });
+      expect(e.note!.text!.length).toBeGreaterThan(0);
+    }
+    for (const e of entries.filter((x) => !flagged().includes(x))) expect(e.note, e.file_name).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("each note cites its own invoice number and only IDs from its findings", () => {
+    const ID = /\b(?:INV-\d+|PO-\d+|RC-\d+|S\d+)\b/g;
+    for (const e of flagged()) {
+      if ("failed" in e.fields) throw new Error("flagged entries have fields");
+      const text = e.note!.text!;
+      expect(text).toContain(e.fields.invoice_number);
+      const known = [e.fields.invoice_number, e.fields.supplier_id, e.fields.po_id, e.result.matched_po, e.result.matched_receipt]
+        .concat(e.result.findings.flatMap((f) => ("po_supplier_id" in f ? [f.po_supplier_id] : [])));
+      for (const id of text.match(ID) ?? []) expect(known, `${id} in ${e.file_name}`).toContain(id);
+    }
+  });
+
+  it("drafting notes changes no status or result, and running again adds no rows", async () => {
+    const before = entries.map(({ status, result }) => ({ status, result }));
+    const count = () => (getDb().prepare("SELECT COUNT(*) AS n FROM notes").get() as { n: number }).n;
+    const n = count();
+    await generateNotes();
+    expect(count()).toBe(n);
+    expect(listEntries().entries.map(({ status, result }) => ({ status, result }))).toEqual(before);
+  });
+
+  it("insights name PO reference problems as the most common finding", () => {
+    expect(listEntries().insights.top).toMatchObject({ category: "po_reference", invoices: ["INV-3", "INV-5"] });
   });
 });
 

@@ -10,6 +10,8 @@ import { loadReferences } from "@/lib/references";
 import { correctedFields, overlayCorrections, type CorrectableField, type FieldCorrection } from "@/lib/corrections/fields";
 import { listHistory, type HistoryItem } from "@/lib/corrections/history";
 import { toExtraction, type InvoiceFields } from "@/lib/extract/schema";
+import { currentNote, type NoteView } from "@/lib/notes/store";
+import { computeInsights, type Insights } from "@/lib/insights";
 
 // Documents in, saved and reconciled entries out. Storage and model calls live
 // here; every business decision is made by src/lib/reconcile.
@@ -38,6 +40,8 @@ export type EntryView = {
   result: ReconciliationResult;
   review_state: "pending" | "reviewed";
   review_note: string | null;
+  /** AI draft note for the current findings (discrepant and unresolved only); null if none yet. */
+  note: NoteView | null;
   created_at: string;
   updated_at: string;
 };
@@ -216,6 +220,7 @@ const originalExtraction = (row: EntryRow): Extraction =>
 const toView = (row: EntryRow): EntryView => {
   const fields = JSON.parse(row.current_fields) as Extraction;
   const extracted = originalExtraction(row);
+  const result = JSON.parse(row.result) as ReconciliationResult;
   return {
   id: row.id,
   file_name: row.file_name,
@@ -230,9 +235,10 @@ const toView = (row: EntryRow): EntryView => {
   corrected_fields: correctedFields(extracted, fields),
   history: listHistory(row.id),
   status: row.status,
-  result: JSON.parse(row.result) as ReconciliationResult,
+  result,
   review_state: row.review_state,
   review_note: row.review_note,
+  note: currentNote(row.id, fields, result),
   created_at: row.created_at,
   updated_at: row.updated_at,
   };
@@ -243,8 +249,15 @@ export function getEntry(id: number): EntryView | null {
   return row ? toView(row) : null;
 }
 
-export function listEntries(): { entries: EntryView[]; summary: Summary } {
+/** An entry's name in insights: its invoice number, or the file name when extraction failed. */
+const displayName = (e: EntryView) => ("failed" in e.fields ? e.file_name : e.fields.invoice_number);
+
+export function listEntries(): { entries: EntryView[]; summary: Summary; insights: Insights } {
   const rows = getDb().prepare(`${ENTRY_SELECT} ORDER BY e.id`).all() as EntryRow[];
   const entries = rows.map(toView);
-  return { entries, summary: summarize(entries.map((e) => e.result)) };
+  return {
+    entries,
+    summary: summarize(entries.map((e) => e.result)),
+    insights: computeInsights(entries.map((e) => ({ result: e.result, name: displayName(e) }))),
+  };
 }
