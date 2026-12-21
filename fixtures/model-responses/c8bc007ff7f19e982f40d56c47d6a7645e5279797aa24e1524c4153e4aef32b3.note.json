@@ -1,0 +1,48 @@
+{
+  "task": "note",
+  "model": "claude-haiku-5-5",
+  "prompt_version": "note-v1",
+  "created_at": "2026-12-21T01:04:01.595Z",
+  "source_file": "note for INV-4 (discrepant)",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 577,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 143,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+  },
+  "raw_response": "Invoice INV-4 from supplier S2 was matched to purchase order PO-3 and receipt RC-3. The check found one discrepancy for SKU ADP-1: the invoice billed 10 units while 8 were received. The billed total of $150.00 (15000 cents) equals the expected amount of $150.00 (15000 cents), so the difference is $0.00 (0 cents). This result does not count toward the recoverable total.",
+  "parsed": {
+    "invoice_number": "INV-4",
+    "supplier_id": "S2",
+    "sku": "ADP-1",
+    "po_reference": "PO-3",
+    "status": "discrepant",
+    "matched_po": "PO-3",
+    "matched_receipts": [
+      "RC-3"
+    ],
+    "expected": "$150.00 (15000 cents)",
+    "billed": "$150.00 (15000 cents)",
+    "difference": "$0.00 (0 cents)",
+    "counts_toward_recoverable_total": false,
+    "findings": [
+      {
+        "code": "QTY_OVER_RECEIVED",
+        "label": "Billed more than received",
+        "billed_quantity": 10,
+        "received_quantity": 8
+      }
+    ]
+  }
+}

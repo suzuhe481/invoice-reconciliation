@@ -1,4 +1,5 @@
-import { ingestFile } from "@/lib/ingest";
+import { getEntry, ingestFile } from "@/lib/ingest";
+import { generateNotes } from "@/lib/notes";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "File is larger than 10 MB" }, { status: 413 });
   }
   // An unreadable file is still stored and shows as a failed entry.
-  const entry = await ingestFile(new Uint8Array(await file.arrayBuffer()), file.name);
-  return Response.json({ entry });
+  const { id } = await ingestFile(new Uint8Array(await file.arrayBuffer()), file.name);
+  await generateNotes(); // never changes status
+  return Response.json({ entry: getEntry(id) });
 }

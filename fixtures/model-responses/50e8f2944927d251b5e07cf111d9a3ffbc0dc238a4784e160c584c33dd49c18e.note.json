@@ -1,0 +1,47 @@
+{
+  "task": "note",
+  "model": "claude-haiku-5-5",
+  "prompt_version": "note-v1",
+  "created_at": "2026-12-21T01:04:02.550Z",
+  "source_file": "note for INV-5 (unresolved)",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 574,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 145,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+  },
+  "raw_response": "Invoice INV-5 from supplier S2 for $100.00 (10000 cents) could not be matched to a purchase order, so no purchase order or receipts were matched and the invoice remains unresolved. The invoice references PO-1, but the check found that PO-1 belongs to another supplier (S1, not S2), which is why it was not matched. No expected amount was determined, so no difference is stated, and this result does not count toward any recoverable total.",
+  "parsed": {
+    "invoice_number": "INV-5",
+    "supplier_id": "S2",
+    "sku": "CAB-1",
+    "po_reference": "PO-1",
+    "status": "unresolved",
+    "matched_po": null,
+    "matched_receipts": [],
+    "expected": null,
+    "billed": "$100.00 (10000 cents)",
+    "difference": null,
+    "counts_toward_recoverable_total": false,
+    "findings": [
+      {
+        "code": "PO_SUPPLIER_CONFLICT",
+        "label": "PO belongs to another supplier",
+        "invoice_supplier_id": "S2",
+        "po_id": "PO-1",
+        "po_supplier_id": "S1"
+      }
+    ]
+  }
+}

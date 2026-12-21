@@ -1,0 +1,48 @@
+{
+  "task": "note",
+  "model": "claude-haiku-5-5",
+  "prompt_version": "note-v1",
+  "created_at": "2026-12-21T01:04:00.758Z",
+  "source_file": "note for INV-2 (discrepant)",
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 586,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 124,
+    "output_tokens_details": {
+      "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+  },
+  "raw_response": "Invoice INV-2 from supplier S1 was matched to purchase order PO-2 and receipt RC-2. The verified check found one price mismatch on SKU CAB-1, where the unit price billed was 2400 cents against an agreed 2000 cents. The invoice billed $120.00 against an expected $100.00, a difference of +$20.00 (2000 cents).",
+  "parsed": {
+    "invoice_number": "INV-2",
+    "supplier_id": "S1",
+    "sku": "CAB-1",
+    "po_reference": "PO-2",
+    "status": "discrepant",
+    "matched_po": "PO-2",
+    "matched_receipts": [
+      "RC-2"
+    ],
+    "expected": "$100.00 (10000 cents)",
+    "billed": "$120.00 (12000 cents)",
+    "difference": "+$20.00 (2000 cents)",
+    "counts_toward_recoverable_total": true,
+    "findings": [
+      {
+        "code": "PRICE_MISMATCH",
+        "label": "Unit price too high",
+        "billed_unit_cents": 2400,
+        "agreed_unit_cents": 2000
+      }
+    ]
+  }
+}
