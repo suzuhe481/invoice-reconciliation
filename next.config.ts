@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   cacheComponents: true,
+  // Native module: load it from node_modules at runtime instead of bundling it.
+  serverExternalPackages: ["better-sqlite3"],
   partialPrefetching: true,
   turbopack: {
     rules: {

@@ -14,9 +14,18 @@ Supporting tools: Node.js 24.13.1, pnpm 10.30.1, Next.js 16.5.3 (`create-next-ap
 
 ### Model integration inside the application
 
-Not chosen yet. Ticket 4 compares `claude-haiku-5-5` and `claude-sonnet-5-5` on the seed invoices, then records the model ID, `max_tokens` and effort here and in `manifest.json`. No model calls exist yet. Ticket 3 (reconciliation engine) is plain TypeScript and added no AI configuration.
+| Task | Model | Parameters | Prompt | Where |
+|---|---|---|---|---|
+| Read one invoice (PNG/JPEG image block or PDF document block) into 7 fields | `claude-haiku-5-5` | `max_tokens` 4096, `output_config.effort` `low`, structured output via `messages.parse` + `zodOutputFormat`, no sampling parameters | `extract-v1` | `src/lib/extract/` |
 
-Environment variable names are in `ai-workflow/.env.example`: `MODEL_API_KEY` (server-only, kept in an uncommitted `.env.local`) and `MODEL_MODE` (`live` or `replay`, default `replay`).
+How the model was chosen: `claude-haiku-5-5` and `claude-sonnet-5-5` were both run on all 7 fixture documents (`pnpm compare-models`). Both got 49/49 fields right, and Haiku cost about 1/20 as much. Details are in `docs/model-comparison.md`.
+
+The model only transcribes. Amounts come back as printed text and are converted to cents in code. Matching, calculations, duplicates and status stay in `src/lib/reconcile/`.
+
+Environment variable names are in `ai-workflow/.env.example`:
+- `MODEL_API_KEY`: server-only, kept in an uncommitted `.env.local`
+- `MODEL_MODE`: `live` or `replay`, default `replay`
+- `MODEL_ID`: optional override
 
 ## Configuration files
 
@@ -30,6 +39,9 @@ All project configuration is at its normal location in the repository and is ver
 | `docs/features/3-reconciliation-engine/` | Feature documents | Ticket 3's filled-in spec (approved in plan review), plan and tasks |
 | `.claude/skills/generate-assignment-data/SKILL.md` | Skill (supplied, unchanged) | Invoked in ticket 2 to guide fixture preparation. Cases and expected results were written and checked by hand (see the README's "Test data") |
 | `scripts/render-fixtures.sh` | Script | Runs the unchanged `render_invoices.py` on a temporary copy to render `fixtures/invoices/`. No model calls |
+| `docs/features/4-storage-extraction-replay/` | Feature documents | Ticket 4's spec (approved in plan review), plan and tasks |
+| `src/lib/extract/prompt.ts`, `schema.ts` | Application prompt + output schema | Extraction instruction (`extract-v1`) and the Zod schema the model must return |
+| `scripts/compare-models.ts`, `scripts/capture.ts` | Scripts (live only) | Model comparison, and capture of replay responses into `fixtures/model-responses/` |
 | `.github/ISSUE_TEMPLATE/feature-epic.md` | Workflow template | Shape of each sprint ticket |
 | `.github/pull_request_template.md` | Workflow template | Shape of each PR description |
 | `.github/workflows/ci.yml` | CI | Checks the starter files are unchanged; runs typecheck, lint and test in replay mode with no API key |
@@ -48,7 +60,7 @@ pnpm test        # replay mode, no API key needed
 pnpm dev         # http://localhost:3000
 ```
 
-Replay of saved model responses (`MODEL_MODE=replay`) arrives in ticket 4; the full instructions are written in ticket 8. No Claude Code hooks are configured. To re-render the fixture invoices: `bash scripts/render-fixtures.sh` (needs Pillow ≥ 10.1).
+Replay is the default (`MODEL_MODE=replay`). It reads `fixtures/model-responses/` and needs no key. Start `pnpm dev`, then `curl -X POST localhost:3000/api/import`. To call the model live, put `MODEL_API_KEY` in `.env.local` and set `MODEL_MODE=live`. `pnpm capture` re-saves every response. The full instructions are written in ticket 8. No Claude Code hooks are configured. To re-render the fixture invoices: `bash scripts/render-fixtures.sh` (needs Pillow ≥ 10.1).
 
 ## Decisions and limitations
 

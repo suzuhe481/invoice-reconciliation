@@ -11,9 +11,16 @@
       "notes": "None used so far. Reviewed again in ticket 8."
     },
     "application_models_and_parameters": {
-      "status": "not-used",
-      "files": [],
-      "notes": "No model calls yet (ticket 3 added the reconciliation engine, which is plain TypeScript with no AI). Ticket 4 chooses between claude-haiku-5-5 and claude-sonnet-5-5 and records the model ID, max_tokens and effort."
+      "status": "used",
+      "files": [
+        "src/lib/extract/live.ts",
+        "src/lib/extract/prompt.ts",
+        "src/lib/extract/schema.ts",
+        "docs/model-comparison.md",
+        "fixtures/model-comparison.json",
+        "fixtures/model-responses/"
+      ],
+      "notes": "Invoice field extraction (ticket 4): claude-haiku-5-5 via @anthropic-ai/sdk messages.parse + zodOutputFormat, max_tokens 4096, output_config.effort 'low', adaptive thinking left at the model default, no temperature/top_p/top_k. Chosen over claude-sonnet-5-5 (both 49/49 fields correct on the 7 fixtures; Haiku ~1/20 the cost). MODEL_ID overrides the model. Prompt version extract-v1. Live responses saved under fixtures/model-responses/ for replay."
     },
     "skills": {
       "status": "used",
@@ -27,8 +34,8 @@
     },
     "hooks_and_scripts": {
       "status": "used",
-      "files": ["scripts/render-fixtures.sh"],
-      "notes": "No Claude Code hooks. scripts/render-fixtures.sh runs the unchanged task/invoices/render_invoices.py (Python 3 + Pillow >= 10.1) on a temporary copy to render the added fixture invoices. It makes no model calls."
+      "files": ["scripts/render-fixtures.sh", "scripts/compare-models.ts", "scripts/capture.ts"],
+      "notes": "No Claude Code hooks. scripts/render-fixtures.sh runs the unchanged task/invoices/render_invoices.py (Python 3 + Pillow >= 10.1) on a temporary copy to render the added fixture invoices. It makes no model calls. Ticket 4 adds two live-only tsx scripts that call the model with MODEL_API_KEY from .env.local: scripts/compare-models.ts (pnpm compare-models; candidate comparison) and scripts/capture.ts (pnpm capture; saves replay responses)."
     },
     "prompts_and_rules": {
       "status": "used",
@@ -37,9 +44,11 @@
         "docs/features/_template/plan.md",
         "docs/features/_template/tasks.md",
         ".github/ISSUE_TEMPLATE/feature-epic.md",
-        ".github/pull_request_template.md"
+        ".github/pull_request_template.md",
+        "src/lib/extract/prompt.ts",
+        "src/lib/extract/schema.ts"
       ],
-      "notes": "Feature document templates and sprint workflow templates. Application prompts are added in tickets 4 and 7."
+      "notes": "Feature document templates and sprint workflow templates. Application prompt: extract-v1 (ticket 4) in src/lib/extract/prompt.ts with the Zod output schema in schema.ts. Discrepancy-note prompt arrives in ticket 7."
     },
     "tool_and_mcp_settings": {
       "status": "not-used",
@@ -49,7 +58,7 @@
     "permissions_and_environment_names": {
       "status": "used",
       "files": ["ai-workflow/.env.example", ".github/workflows/ci.yml"],
-      "notes": "Environment variable names only: MODEL_API_KEY (server-only, in uncommitted .env.local) and MODEL_MODE (live | replay, default replay). CI runs with MODEL_MODE=replay and no key."
+      "notes": "Environment variable names only: MODEL_API_KEY (server-only, in uncommitted .env.local), MODEL_MODE (live | replay, default replay) and MODEL_ID (optional model override, default claude-haiku-5-5). DATA_DIR and MODEL_RESPONSES_DIR are test-only path overrides. CI runs with MODEL_MODE=replay and no key."
     }
   },
   "configuration_records": [
@@ -162,8 +171,63 @@
       "used_during": "ticket 2",
       "status": "used",
       "redactions": []
+    },
+    {
+      "name": "Ticket 4 feature documents",
+      "category": "prompts_and_rules",
+      "purpose": "Filled-in spec, plan and tasks for storage, AI extraction and replay; spec approved by the developer in plan review",
+      "original_path_or_scope": "docs/features/4-storage-extraction-replay/",
+      "saved_path": "docs/features/4-storage-extraction-replay/",
+      "version_or_commit": "ticket 4",
+      "used_during": "ticket 4",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Invoice extraction prompt and schema",
+      "category": "prompts_and_rules",
+      "purpose": "Instruction (extract-v1) and Zod output schema for reading one invoice into fields; amounts as printed text, null when absent",
+      "original_path_or_scope": "src/lib/extract/prompt.ts, src/lib/extract/schema.ts",
+      "saved_path": "src/lib/extract/prompt.ts",
+      "version_or_commit": "extract-v1 (ticket 4)",
+      "used_during": "ticket 4 onwards (application runtime)",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Extraction model settings",
+      "category": "application_models_and_parameters",
+      "purpose": "claude-haiku-5-5, max_tokens 4096, effort low, no sampling parameters; comparison with claude-sonnet-5-5 in docs/model-comparison.md",
+      "original_path_or_scope": "src/lib/extract/live.ts",
+      "saved_path": "src/lib/extract/live.ts",
+      "version_or_commit": "ticket 4",
+      "used_during": "ticket 4 onwards (application runtime)",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Saved model responses",
+      "category": "application_models_and_parameters",
+      "purpose": "Real extraction responses for replay mode (model ID, prompt version, timestamp, usage, raw output); one hand-written simulated failure",
+      "original_path_or_scope": "fixtures/model-responses/",
+      "saved_path": "fixtures/model-responses/",
+      "version_or_commit": "captured 2026-12-21 UTC",
+      "used_during": "replay mode and tests",
+      "status": "used",
+      "redactions": []
+    },
+    {
+      "name": "Live model scripts",
+      "category": "hooks_and_scripts",
+      "purpose": "pnpm compare-models (candidate comparison) and pnpm capture (save replay responses); need MODEL_API_KEY in .env.local",
+      "original_path_or_scope": "scripts/compare-models.ts, scripts/capture.ts",
+      "saved_path": "scripts/",
+      "version_or_commit": "ticket 4",
+      "used_during": "ticket 4",
+      "status": "used",
+      "redactions": []
     }
   ],
-  "replay_command": "pending (ticket 4): MODEL_MODE=replay pnpm dev",
+  "replay_command": "pnpm install && pnpm dev   # MODEL_MODE defaults to replay; then POST /api/import. Tests: pnpm test (replay, no key)",
   "workflow_example_path": "pending (ticket 8)"
 }

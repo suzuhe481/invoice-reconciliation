@@ -79,6 +79,54 @@ Tests (`tests/reconcile.test.ts`) take their inputs from `fixtures/extracted-inv
 
 All amounts are integer USD cents. `parseCents()` (`src/lib/reconcile/money.ts`) turns document text into cents by string handling only. It splits on the decimal point, pads the fraction to two digits and joins the digits, so `"24.00"` → `2400` and `"$1,234.5"` → `123450`. Floating-point maths is never used. Every calculation is an integer multiplication or subtraction, so nothing is ever rounded. Text with more than two decimal places, a sign or other characters is rejected (`null`), never rounded.
 
+## Storage, AI extraction and replay
+
+`src/lib/ingest.ts` runs one document through the pipeline:
+
+1. Store the file as `data/files/<sha256>.<ext>`.
+2. Have the model read it into fields (`src/lib/extract/`).
+3. Save the attempt and the entry in SQLite (`data/app.db`).
+4. Re-run the engine over every stored entry.
+
+`data/` is git-ignored and survives restarts. `pnpm reset` deletes it.
+
+**What the model does:** it transcribes seven fields: invoice number, supplier ID, PO ID, SKU, quantity, unit price and total.
+- The call uses structured output (`messages.parse` with a Zod schema).
+- Amounts come back as the printed text and are converted to cents in code with `parseCents`.
+- A PO that isn't printed comes back as `null`, so the invoice stays unresolved.
+- Any other missing field, or an amount that won't parse, makes the entry `failed` with a reason. Nothing is guessed.
+
+**Model:** `claude-haiku-5-5` with `max_tokens` 4096, effort `low` and no sampling parameters. It was chosen over `claude-sonnet-5-5` in `docs/model-comparison.md`: both read all 49 fields correctly, and Haiku costs about 1/20 as much.
+
+**Live and replay**
+
+| | `MODEL_MODE=replay` (default) | `MODEL_MODE=live` |
+|---|---|---|
+| Model call | None; no API key needed | Calls the API with `MODEL_API_KEY` from `.env.local` (server only) |
+| Responses | Reads `fixtures/model-responses/<sha256>.extract.json` | Writes that file: model ID, prompt version, timestamp, usage and the raw output |
+| Label | `replayed` | `live` |
+
+Replayed output is validated again with the same Zod schema, so a saved response is never trusted blindly. `fixtures/simulated-failure/simulated-failure.png` has a hand-written response file marked `"simulated": true`. It is labelled `simulated failure` in both modes and shows that a failed extraction doesn't stop the batch.
+
+An entry is `failed` with a reason, and the batch carries on, when:
+- the file is unreadable (not PNG, JPEG or PDF)
+- there's no key in live mode
+- the API returns an error
+- the output is invalid
+- replay mode has no saved response for the file
+
+**API** (route handlers in `src/app/api/`):
+- `POST /api/import`: imports `task/invoices/images/`, `fixtures/invoices/` and `fixtures/simulated-failure/`, in that order, with files sorted by name.
+- `POST /api/upload`: one file, as multipart field `file`.
+- `GET /api/entries`: all entries plus summary totals.
+
+**Re-capturing responses** (live, needs `MODEL_API_KEY` in `.env.local`):
+
+```bash
+pnpm compare-models   # both candidate models on every fixture -> fixtures/model-comparison.json
+pnpm capture          # live batch import into a throwaway database; saves fixtures/model-responses/
+```
+
 ## Ambiguities
 
 1. **Billed quantity ≠ received quantity.** `domain.md` says to compare billed quantity with received quantity but names no status. Decision: `discrepant`, with a quantity finding, even when the amount difference is 0 (INV-4).
@@ -86,3 +134,10 @@ All amounts are integer USD cents. `parseCents()` (`src/lib/reconcile/money.ts`)
 3. **Invoice total ≠ quantity × unit price.** Not covered by `domain.md`. Decision: flag `TOTAL_ARITHMETIC` and use quantity × unit price as the billed amount. Only the "before" state of the INV-6 correction case depends on this.
 4. **Matched PO with no receipt.** `domain.md` says to compare with the received quantity but doesn't cover a PO with no receipt. Decision: received quantity = 0 and `matched_receipt` is empty, so any billed quantity gives `QTY_OVER_RECEIVED` (discrepant). No fixture hits this case.
 5. **Several receipts for one PO.** Not covered by `domain.md`. Decision: their quantities are added up and all receipt IDs are listed. No fixture hits this case.
+6. **Reprocessing the same file vs. a duplicate.** The seed's `duplicate.png` is byte-for-byte identical to `clean.png`, so file identity (sha256) cannot decide what counts as a new invoice. Decision: every submission is its own entry, and `domain.md` rule 4 (supplier ID + invoice number) decides duplicates.
+   - Re-running the batch import reprocesses the entries for the same paths and adds no new invoices.
+   - Uploading a file again creates a new entry, which the engine flags as a duplicate.
+   - Identical bytes share one stored file and one saved model response.
+
+   This replaces PLAN.md's proposed "same file = reprocess the existing entry", which would have hidden the seed duplicate.
+7. **Batch order.** The batch import processes the seed images, then the added fixtures, sorted by file name in each folder. "First processed" (Ambiguity 2) means first stored, so `clean.png` is the original and `duplicate.png` is the copy.
