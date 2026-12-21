@@ -3,10 +3,15 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { EntryView } from "@/lib/ingest";
 import type { Finding, References, Status, Summary } from "@/lib/reconcile";
+import type { HistoryItem } from "@/lib/corrections/history";
+import { CORRECTABLE_FIELDS, type CorrectableField } from "@/lib/corrections/fields";
 import { isFailure, STATUSES } from "@/lib/reconcile";
 import {
   calculationSteps,
+  editText,
+  FIELD_LABELS,
   FILTERS,
+  formatFieldValue,
   filterEntries,
   matchedRecords,
   money,
@@ -66,6 +71,9 @@ export function ReviewQueue() {
   }
 
   const rows = data ? filterEntries(data.entries, filter) : [];
+
+  /** Reload after a correction or review; the server reran reconciliation. */
+  const refresh = async () => setData(await fetchQueue());
 
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-6 py-10">
@@ -174,7 +182,7 @@ export function ReviewQueue() {
                   {expanded === entry.id && (
                     <tr className="border-t border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900/40">
                       <td colSpan={9} className="p-4">
-                        <Details entry={entry} entries={data.entries} references={data.references} />
+                        <Details entry={entry} entries={data.entries} references={data.references} onChange={refresh} />
                       </td>
                     </tr>
                   )}
@@ -294,7 +302,17 @@ function SourceBadge({ source }: { source: EntryView["source"] }) {
   return <span className={`rounded px-1.5 py-0.5 text-xs ${tone}`}>{sourceLabel(source)}</span>;
 }
 
-function Details({ entry, entries, references }: { entry: EntryView; entries: EntryView[]; references: References }) {
+function Details({
+  entry,
+  entries,
+  references,
+  onChange,
+}: {
+  entry: EntryView;
+  entries: EntryView[];
+  references: References;
+  onChange: () => Promise<void>;
+}) {
   const { result, fields } = entry;
   const { po, receipts } = matchedRecords(result, references);
   const steps = calculationSteps(entry, references);
@@ -310,16 +328,15 @@ function Details({ entry, entries, references }: { entry: EntryView; entries: En
       <div className="flex flex-col gap-5">
         <Section title="Extracted fields">
           {isFailure(fields) ? (
-            <p className="text-red-700 dark:text-red-300">{fields.reason}</p>
+            <>
+              <p className="text-red-700 dark:text-red-300">{fields.reason}</p>
+              <p className="mt-1 text-xs text-zinc-500">Rerun the extraction; there are no fields to correct.</p>
+            </>
           ) : (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-              <Field name="Invoice number" value={fields.invoice_number} />
-              <Field name="Supplier" value={fields.supplier_id} />
-              <Field name="PO reference" value={fields.po_id ?? "none printed"} />
-              <Field name="SKU" value={fields.sku} />
-              <Field name="Quantity" value={String(fields.quantity)} />
-              <Field name="Unit price" value={`${money(fields.unit_cents)} (${fields.unit_cents}¢)`} />
-              <Field name="Printed total" value={`${money(fields.total_cents)} (${fields.total_cents}¢)`} />
+              {CORRECTABLE_FIELDS.map((field) => (
+                <EditableField key={`${entry.id}-${field}`} entry={entry} field={field} onChange={onChange} />
+              ))}
             </dl>
           )}
           <p className="mt-2 text-xs text-zinc-500">
@@ -382,8 +399,239 @@ function Details({ entry, entries, references }: { entry: EntryView; entries: En
             </ul>
           )}
         </Section>
+
+        <Section title="Review">
+          <ReviewPanel entry={entry} onChange={onChange} />
+        </Section>
+
+        <Section title={`History (${entry.history.length})`}>
+          <History items={entry.history} />
+        </Section>
       </div>
     </div>
+  );
+}
+
+async function postJson(url: string, body: unknown): Promise<string | null> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) return null;
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  return data.error ?? `Request failed (${res.status})`;
+}
+
+/** One extracted field: its current value, a marker if corrected, and an inline editor. */
+function EditableField({
+  entry,
+  field,
+  onChange,
+}: {
+  entry: EntryView;
+  field: CorrectableField;
+  onChange: () => Promise<void>;
+}) {
+  const fields = entry.fields as Record<CorrectableField, unknown>;
+  const extracted = isFailure(entry.extracted) ? null : (entry.extracted as Record<CorrectableField, unknown>);
+  const corrected = entry.corrected_fields.includes(field);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function open() {
+    setValue(editText(field, fields[field]));
+    setNote("");
+    setError(null);
+    setEditing(true);
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const err = await postJson(`/api/entries/${entry.id}/corrections`, { field, value, note });
+      if (err) {
+        setError(err);
+      } else {
+        setEditing(false);
+        await onChange();
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <dt className="pt-0.5 text-zinc-500">{FIELD_LABELS[field]}</dt>
+      <dd className="font-mono text-xs leading-5">
+        {editing ? (
+          <form onSubmit={save} className="flex flex-col gap-1.5 font-sans">
+            <input
+              autoFocus
+              aria-label={`New ${FIELD_LABELS[field]}`}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={field === "po_id" ? "blank = none printed" : field.endsWith("_cents") ? "e.g. 25.00" : ""}
+              className="w-48 rounded border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+            />
+            <input
+              aria-label="Correction note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Note (optional)"
+              className="w-full max-w-sm rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+            />
+            {error && (
+              <span role="alert" className="text-xs text-red-700 dark:text-red-300">
+                {error}
+              </span>
+            )}
+            <span className="flex gap-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded bg-zinc-900 px-2 py-0.5 text-xs text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                {saving ? "Saving…" : "Save and recheck"}
+              </button>
+              <button type="button" onClick={() => setEditing(false)} className="text-xs text-zinc-500 hover:underline">
+                Cancel
+              </button>
+            </span>
+          </form>
+        ) : (
+          <span className="inline-flex flex-wrap items-baseline gap-x-2">
+            <span>{formatFieldValue(field, fields[field])}</span>
+            {corrected && (
+              <>
+                <span
+                  title="Corrected by a reviewer"
+                  className="rounded bg-blue-100 px-1 font-sans text-[10px] font-medium uppercase text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+                >
+                  corrected
+                </span>
+                <span className="text-zinc-500 line-through" title="Original extraction">
+                  {formatFieldValue(field, extracted?.[field])}
+                </span>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={open}
+              className="font-sans text-xs text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline dark:hover:text-zinc-100"
+            >
+              Edit
+            </button>
+          </span>
+        )}
+      </dd>
+    </>
+  );
+}
+
+function ReviewPanel({ entry, onChange }: { entry: EntryView; onChange: () => Promise<void> }) {
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (entry.review_state === "reviewed") {
+    const last = entry.history.findLast((h) => h.field === "review_state");
+    return (
+      <p>
+        <span className="font-medium text-green-700 dark:text-green-300">Reviewed</span>
+        {last && <span className="text-zinc-500"> · {new Date(last.created_at).toLocaleString()}</span>}
+        {entry.review_note && <span className="block text-zinc-600 dark:text-zinc-400">“{entry.review_note}”</span>}
+      </p>
+    );
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const err = await postJson(`/api/entries/${entry.id}/review`, { note });
+      if (err) setError(err);
+      else {
+        setNote("");
+        await onChange();
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-1.5">
+      <p className="text-xs text-zinc-500">
+        Pending. Marking reviewed records your decision; it doesn’t change the status the checks gave.
+      </p>
+      <textarea
+        aria-label="Review note"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={2}
+        placeholder="Review note (required)"
+        className="w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+      />
+      {error && (
+        <span role="alert" className="text-xs text-red-700 dark:text-red-300">
+          {error}
+        </span>
+      )}
+      <button
+        type="submit"
+        disabled={saving || note.trim() === ""}
+        className="self-start rounded bg-zinc-900 px-3 py-1 text-xs text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+      >
+        {saving ? "Saving…" : "Mark reviewed"}
+      </button>
+    </form>
+  );
+}
+
+function History({ items }: { items: HistoryItem[] }) {
+  if (items.length === 0) return <p className="text-zinc-500">No corrections or reviews yet.</p>;
+  return (
+    <ol className="space-y-1.5">
+      {[...items].reverse().map((h) => (
+        <li key={h.id} className="text-xs">
+          <span className="text-zinc-500">{new Date(h.created_at).toLocaleString()}</span>{" "}
+          {h.field === "review_state" ? (
+            <b>Marked reviewed</b>
+          ) : (
+            <>
+              <b>{FIELD_LABELS[h.field] ?? h.field}</b>:{" "}
+              <span className="font-mono">
+                {formatFieldValue(h.field, h.old_value)} → {formatFieldValue(h.field, h.new_value)}
+              </span>
+            </>
+          )}
+          {h.status_before && h.status_after && (
+            <span className="ml-1 inline-flex items-center gap-1 text-zinc-500">
+              · <StatusIcon status={h.status_before} />
+              {h.status_before !== h.status_after && (
+                <>
+                  → <StatusIcon status={h.status_after} />
+                </>
+              )}
+              {h.status_before === h.status_after ? h.status_before : `${h.status_before} → ${h.status_after}`}
+            </span>
+          )}
+          {h.note && <span className="block pl-4 text-zinc-600 dark:text-zinc-400">“{h.note}”</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -433,14 +681,5 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</h3>
       <div className="text-sm">{children}</div>
     </section>
-  );
-}
-
-function Field({ name, value }: { name: string; value: string }) {
-  return (
-    <>
-      <dt className="text-zinc-500">{name}</dt>
-      <dd className="font-mono text-xs leading-5">{value}</dd>
-    </>
   );
 }

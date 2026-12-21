@@ -7,6 +7,9 @@ import { extractDocument, type ExtractionSource, type ModelMode } from "@/lib/ex
 import { reconcileBatch, summarize } from "@/lib/reconcile";
 import type { Extraction, ReconciliationResult, Status, Summary } from "@/lib/reconcile";
 import { loadReferences } from "@/lib/references";
+import { correctedFields, overlayCorrections, type CorrectableField, type FieldCorrection } from "@/lib/corrections/fields";
+import { listHistory, type HistoryItem } from "@/lib/corrections/history";
+import { toExtraction, type InvoiceFields } from "@/lib/extract/schema";
 
 // Documents in, saved and reconciled entries out. Storage and model calls live
 // here; every business decision is made by src/lib/reconcile.
@@ -23,8 +26,14 @@ export type EntryView = {
   source: ExtractionSource;
   model: string | null;
   prompt_version: string | null;
-  /** The fields reconciled now: extracted fields in cents, or the failure. */
+  /** The fields reconciled now: the extraction with any reviewer corrections applied. */
   fields: Extraction;
+  /** The original extraction, unchanged by corrections. */
+  extracted: Extraction;
+  /** Fields whose current value differs from the original extraction. */
+  corrected_fields: CorrectableField[];
+  /** Corrections and reviews, oldest first. */
+  history: HistoryItem[];
   status: Status;
   result: ReconciliationResult;
   review_state: "pending" | "reviewed";
@@ -69,6 +78,15 @@ export async function ingestFile(
   const failedReason = "failed" in outcome.extraction ? outcome.extraction.reason : null;
 
   const entryId = db.transaction(() => {
+    // Reprocessing a submission keeps the reviewer's corrections: they are
+    // laid over the new extraction again (README Ambiguity 8).
+    const existing = db.prepare("SELECT id FROM entries WHERE submission_key = ?").get(submissionKey) as
+      | { id: number }
+      | undefined;
+    const corrections: FieldCorrection[] = existing
+      ? listHistory(existing.id).map((h) => ({ field: h.field, new_value: h.new_value as FieldCorrection["new_value"] }))
+      : [];
+    const currentFields = overlayCorrections(outcome.extraction, corrections);
     const extraction = db
       .prepare(
         `INSERT INTO extractions
@@ -100,7 +118,7 @@ export async function ingestFile(
       name: originalName,
       document_id: document.id,
       extraction_id: extraction.lastInsertRowid,
-      fields: JSON.stringify(outcome.extraction),
+      fields: JSON.stringify(currentFields),
       now: now(),
     });
     const entry = db.prepare("SELECT id FROM entries WHERE submission_key = ?").get(submissionKey) as {
@@ -169,6 +187,8 @@ type EntryRow = {
   source: ExtractionSource;
   model: string | null;
   prompt_version: string | null;
+  parsed_fields: string | null;
+  error: string | null;
   current_fields: string;
   status: Status;
   result: string;
@@ -180,14 +200,23 @@ type EntryRow = {
 
 const ENTRY_SELECT = `
   SELECT e.id, e.file_name, d.file_path, d.sha256, d.media_type,
-         x.source, x.model, x.prompt_version,
+         x.source, x.model, x.prompt_version, x.parsed_fields, x.error,
          e.current_fields, e.status, e.result, e.review_state, e.review_note,
          e.created_at, e.updated_at
   FROM entries e
   JOIN documents d ON d.id = e.document_id
   JOIN extractions x ON x.id = e.extraction_id`;
 
-const toView = (row: EntryRow): EntryView => ({
+/** The extraction as first read, rebuilt from the saved model fields. */
+const originalExtraction = (row: EntryRow): Extraction =>
+  row.parsed_fields
+    ? toExtraction(JSON.parse(row.parsed_fields) as InvoiceFields)
+    : { failed: true, reason: row.error ?? "No fields extracted" };
+
+const toView = (row: EntryRow): EntryView => {
+  const fields = JSON.parse(row.current_fields) as Extraction;
+  const extracted = originalExtraction(row);
+  return {
   id: row.id,
   file_name: row.file_name,
   file_path: row.file_path,
@@ -196,14 +225,18 @@ const toView = (row: EntryRow): EntryView => ({
   source: row.source,
   model: row.model,
   prompt_version: row.prompt_version,
-  fields: JSON.parse(row.current_fields) as Extraction,
+  fields,
+  extracted,
+  corrected_fields: correctedFields(extracted, fields),
+  history: listHistory(row.id),
   status: row.status,
   result: JSON.parse(row.result) as ReconciliationResult,
   review_state: row.review_state,
   review_note: row.review_note,
   created_at: row.created_at,
   updated_at: row.updated_at,
-});
+  };
+};
 
 export function getEntry(id: number): EntryView | null {
   const row = getDb().prepare(`${ENTRY_SELECT} WHERE e.id = ?`).get(id) as EntryRow | undefined;

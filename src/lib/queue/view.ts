@@ -101,3 +101,32 @@ export const FILTERS: Filter[] = ["all", "reconciled", "discrepant", "unresolved
 export function filterEntries<T extends { status: Status }>(entries: readonly T[], filter: Filter): T[] {
   return filter === "all" ? [...entries] : entries.filter((e) => e.status === filter);
 }
+
+// Corrections (ticket 6): labels and formatting for extracted fields and history.
+
+export const FIELD_LABELS: Record<string, string> = {
+  invoice_number: "Invoice number",
+  supplier_id: "Supplier",
+  po_id: "PO reference",
+  sku: "SKU",
+  quantity: "Quantity",
+  unit_cents: "Unit price",
+  total_cents: "Printed total",
+  review_state: "Review",
+};
+
+const isMoneyField = (field: string) => field === "unit_cents" || field === "total_cents";
+
+/** A field value for display: money as "$25.00 (2500¢)", a missing PO as "none printed". */
+export function formatFieldValue(field: string, value: unknown): string {
+  if (value === null || value === undefined) return field === "po_id" ? "none printed" : "–";
+  if (isMoneyField(field) && typeof value === "number") return `${money(value)} (${value}¢)`;
+  return String(value);
+}
+
+/** The text an edit box starts with: money as "25.00", a missing PO as blank. */
+export function editText(field: string, value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (isMoneyField(field) && typeof value === "number") return formatCents(value);
+  return String(value);
+}

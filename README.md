@@ -147,6 +147,23 @@ The main page (`src/components/review-queue.tsx`) shows what the API returns. It
   - Review state.
 - **Expanded row** (click or Enter): the invoice preview beside the extracted fields (or the failure reason); the matched PO and receipt records, or why none were used; the calculation step by step in dollars and cents; every finding with its numbers; and the model and prompt version.
 
+## Corrections and review history
+
+A reviewer can fix a misread field in the expanded row. The server reruns the engine and saves the result. No model is called. The code is in `src/lib/corrections/`.
+
+- **Edit a field:** "Edit" beside any extracted field takes a new value and an optional note.
+  - `POST /api/entries/:id/corrections` with `{ field, value, note? }`.
+  - Values go through the same checks as extracted ones. Amounts are parsed into integer cents by string handling (`parseCents`), so `24.005` or `abc` is rejected. A quantity must be a whole number of 0 or more. A blank PO reference means none is printed. Other text fields must not be blank. An unchanged value is rejected too.
+- **Recheck:** every stored entry is reconciled again in its stored order, so duplicates and both totals update with the correction (domain.md rules 2–4).
+- **Original kept:** the `extractions` row is never changed. Corrected fields show a "corrected" marker beside the struck-through original value.
+- **History:** each correction is a `corrections` row with the field, old → new, the time, the note, and the status before → after. "Mark reviewed" is a row in the same table (`field = review_state`), so one list shows both, oldest last on screen.
+- **Mark reviewed:** `POST /api/entries/:id/review` with `{ note }`. The note is required. The review state (`pending` → `reviewed`) is kept apart from the status: a reconciled invoice means "checks passed", not "approved".
+- **Demo check 5** (`tests/corrections.test.ts`):
+  1. The INV-6 PDF is read with the answer key's misread unit price (25.80). The entry matches `expected-results.json` → `corrections[0].before`.
+  2. Correcting it to 25.00 gives `after` and the expected history row.
+  3. Both are unchanged after the database is closed and reopened.
+- **Limitation:** a `failed` extraction has no fields, so it can't be corrected by hand. Rerun the extraction instead.
+
 ## Ambiguities
 
 1. **Billed quantity ≠ received quantity.** `domain.md` says to compare billed quantity with received quantity but names no status. Decision: `discrepant`, with a quantity finding, even when the amount difference is 0 (INV-4).
@@ -161,3 +178,6 @@ The main page (`src/components/review-queue.tsx`) shows what the API returns. It
 
    This replaces PLAN.md's proposed "same file = reprocess the existing entry", which would have hidden the seed duplicate.
 7. **Batch order.** The batch import processes the seed images, then the added fixtures, sorted by file name in each folder. "First processed" (Ambiguity 2) means first stored, so `clean.png` is the original and `duplicate.png` is the copy.
+8. **Re-importing an entry with corrections.** Not covered by `domain.md`. Decision: the new extraction is saved as its own row, then each field's latest correction is applied over it again, so history and current fields stay consistent. A failed re-extraction stays failed.
+9. **Correcting a reviewed entry.** Decision: the review state goes back to `pending` and the review note is cleared, because the review was made against other numbers. The earlier review stays in the history.
+10. **Correcting a PO reference onto a missing-reference invoice.** Allowed as a reviewer correction (PLAN.md §9 #5) and recorded in history. The original extraction stays unresolved in the record. For example, setting INV-3's PO to PO-1 makes it `reconciled` (5 × 2000 = 10000, received 5).
